@@ -150,48 +150,8 @@ function qs(params: Record<string, string | number | undefined>): string {
   return s ? `?${s}` : ''
 }
 
-// ─── Users ───────────────────────────────────────────────────────────────────
-
-export interface ListUsersParams {
-  page?: number
-  per_page?: number
-  search?: string
-}
-
-export interface ListUsersResponse {
-  success: boolean
-  data: { users: { data: AdminUser[]; total: number; current_page: number; per_page: number; last_page: number } }
-}
-
-export interface UserOrgAssignment {
-  id: string
-  role: string
-}
-
-export interface UserFormData {
-  name: string
-  email: string
-  password?: string
-  is_active: boolean
-  is_superadmin: boolean
-  organizations?: UserOrgAssignment[]
-}
-
-const users = {
-  list: (params: ListUsersParams = {}) =>
-    get<ListUsersResponse>(`/users${qs({ page: params.page, per_page: params.per_page, search: params.search })}`),
-
-  show: (id: string) =>
-    get<{ success: boolean; data: { user: AdminUser } }>(`/users/${id}`),
-
-  create: (data: UserFormData) =>
-    post<{ success: boolean; data: { user: AdminUser } }>('/users', data),
-
-  update: (id: string, data: Partial<UserFormData>) =>
-    put<{ success: boolean; data: { user: AdminUser } }>(`/users/${id}`, data),
-
-  delete: (id: string) => del(`/users/${id}`),
-}
+// People are managed in TYDIR, the Eonity account directory
+// (docs/architecture/TYDIR.md): TYDAL keeps copies, kept current by its events.
 
 // ─── Organizations ────────────────────────────────────────────────────────────
 
@@ -206,31 +166,10 @@ export interface ListOrgsResponse {
   data: { organizations: { data: AdminOrganization[]; total: number; current_page: number; per_page: number; last_page: number } }
 }
 
-export interface OrgFormData {
-  name: string
-  type: string
-  description?: string
-  owner_email?: string   // required only on create
-  is_active?: boolean
-}
-
+// Read only: organizations are created, renamed and paused in TYDIR.
 const organizations = {
   list: (params: ListOrgsParams = {}) =>
     get<ListOrgsResponse>(`/organizations${qs({ page: params.page, per_page: params.per_page, search: params.search })}`),
-
-  create: (data: OrgFormData) =>
-    post<{ success: boolean; data: { organization: AdminOrganization } }>('/organizations', data),
-
-  update: (id: string, data: Partial<OrgFormData>) =>
-    put<{ success: boolean; data: { organization: AdminOrganization } }>(`/organizations/${id}`, data),
-
-  delete: (id: string) => del(`/organizations/${id}`),
-
-  suspend: (id: string) =>
-    post<{ success: boolean }>(`/organizations/${id}/suspend`, {}),
-
-  activate: (id: string) =>
-    post<{ success: boolean }>(`/organizations/${id}/activate`, {}),
 
   workspaces: (id: string) =>
     get<{ success: boolean; data: { workspaces: AdminWorkspace[] } }>(`/organizations/${id}/workspaces`),
@@ -380,4 +319,4 @@ const ai = {
     post<{ success: boolean; data: AiTestResult }>('/ai/test/vision', {}),
 }
 
-export default { users, organizations, collections, collectionSchemes, searchIndexes, stats, ai }
+export default { organizations, collections, collectionSchemes, searchIndexes, stats, ai }

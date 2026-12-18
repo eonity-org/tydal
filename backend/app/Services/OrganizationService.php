@@ -77,6 +77,25 @@ class OrganizationService implements OrganizationServiceInterface
      * own id into `workspaces.user_owner_id` (a users FK), so creating an
      * organization outside an HTTP request always failed.
      */
+    /**
+     * The default workspace every organization has (all its resources without
+     * an explicit pivot). Also made for organizations that arrive from TYDIR
+     * (App\Support\Tydir\TydirDirectory).
+     */
+    public function createDefaultWorkspace(Organization $organization, User $owner): Workspace
+    {
+        return Workspace::create([
+            'organization_id' => $organization->id,
+            'user_owner_id' => $owner->id,
+            'name' => 'All Resources',
+            'slug' => $organization->slug.'-all',
+            'description' => 'All resources in this organization',
+            'is_active' => true,
+            'is_default' => true,
+            'is_system' => false,
+        ]);
+    }
+
     public function createOrganization(array $data, ?User $owner = null): Organization
     {
         $owner ??= Auth::user();
@@ -96,17 +115,7 @@ class OrganizationService implements OrganizationServiceInterface
                 'role' => OrganizationRole::OWNER->value,
             ]);
 
-            // Create the default workspace (contains all org resources without explicit pivot)
-            Workspace::create([
-                'organization_id' => $organization->id,
-                'user_owner_id' => $owner->id,
-                'name' => 'All Resources',
-                'slug' => $organization->slug.'-all',
-                'description' => 'All resources in this organization',
-                'is_active' => true,
-                'is_default' => true,
-                'is_system' => false,
-            ]);
+            $this->createDefaultWorkspace($organization, $owner);
 
             if ($owner->last_organization_id === null) {
                 $owner->forceFill(['last_organization_id' => $organization->id])->save();

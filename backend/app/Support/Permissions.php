@@ -52,4 +52,34 @@ final class Permissions
 
         return false;
     }
+
+    /**
+     * The person's role in THIS organization: 'superadmin' for platform
+     * administrators, their membership's role, or null when they aren't a
+     * member.
+     *
+     * Not the role of the organization they're working in (currentPermissions()):
+     * resolving organization-targeted checks from the current organization let
+     * an admin of one organization manage another where they were only a viewer.
+     */
+    public static function roleIn(\App\Models\User $user, \App\Models\Organization $organization): ?string
+    {
+        if ($user->isSuperAdmin()) {
+            return 'superadmin';
+        }
+
+        $role = $user->organizations()
+            ->where('organizations.id', $organization->id)
+            ->first()
+            ?->getRelationValue('pivot')
+            ?->getAttribute('role');
+
+        return is_string($role) ? $role : null;
+    }
+
+    /** May this person do $ability in this organization (by their role there)? */
+    public static function allowsIn(\App\Models\User $user, \App\Models\Organization $organization, string $ability): bool
+    {
+        return self::allows(self::forRole(self::roleIn($user, $organization)), $ability);
+    }
 }

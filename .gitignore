@@ -26,6 +26,8 @@ composer.phar
 # ------------------------
 .env
 .env.*
+# TYDIR's settings beside TYDAL (docker-compose.yml, profile tydir): secrets
+tydir.env
 *.local
 !.env.example
 

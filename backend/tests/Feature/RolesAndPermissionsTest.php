@@ -95,68 +95,6 @@ class RolesAndPermissionsTest extends TestCase
 
     // ------------------------------------------------------ organization members
 
-    public function test_an_owner_can_manage_their_own_organizations_members(): void
-    {
-        $organization = $this->organization();
-        [, $token] = $this->member($organization, OrganizationRole::OWNER);
-        $newcomer = User::factory()->create();
-
-        // Previously impossible for everyone but a superadmin: the policy
-        // required the unreachable `org-admin` pivot role.
-        $this->withToken($token)
-            ->postJson("/api/v1/organizations/{$organization->id}/users", [
-                'user_id' => $newcomer->id,
-                'role' => 'editor',
-            ])->assertStatus(201);
-
-        $this->withToken($token)
-            ->putJson("/api/v1/organizations/{$organization->id}/users/{$newcomer->id}", [
-                'role' => 'admin',
-            ])->assertStatus(200);
-
-        $this->assertDatabaseHas('organization_user', [
-            'organization_id' => $organization->id,
-            'user_id' => $newcomer->id,
-            'role' => 'admin',
-        ]);
-
-        $this->withToken($token)
-            ->deleteJson("/api/v1/organizations/{$organization->id}/users/{$newcomer->id}")
-            ->assertStatus(200);
-
-        $this->assertDatabaseMissing('organization_user', [
-            'organization_id' => $organization->id,
-            'user_id' => $newcomer->id,
-        ]);
-    }
-
-    public function test_a_member_can_be_added_by_email(): void
-    {
-        // An organization admin cannot look up user ids — user search is
-        // platform-only — so without this they could not invite anybody.
-        $organization = $this->organization();
-        [, $token] = $this->member($organization, OrganizationRole::OWNER);
-        $newcomer = User::factory()->create(['email' => 'invitee@example.test']);
-
-        $this->withToken($token)
-            ->postJson("/api/v1/organizations/{$organization->id}/users", [
-                'email' => 'invitee@example.test',
-                'role' => 'editor',
-            ])->assertStatus(201);
-
-        $this->assertDatabaseHas('organization_user', [
-            'organization_id' => $organization->id,
-            'user_id' => $newcomer->id,
-            'role' => 'editor',
-        ]);
-
-        $this->withToken($token)
-            ->postJson("/api/v1/organizations/{$organization->id}/users", [
-                'email' => 'nobody@example.test',
-                'role' => 'editor',
-            ])->assertStatus(404);
-    }
-
     public function test_the_member_list_is_not_readable_by_outsiders(): void
     {
         $organization = $this->organization();
@@ -170,69 +108,6 @@ class RolesAndPermissionsTest extends TestCase
         $this->withToken($outsiderToken)
             ->getJson("/api/v1/organizations/{$organization->id}/users")
             ->assertStatus(403);
-    }
-
-    public function test_an_admin_cannot_mint_an_owner(): void
-    {
-        $organization = $this->organization();
-        $this->member($organization, OrganizationRole::OWNER);
-        [, $token] = $this->member($organization, OrganizationRole::ADMIN);
-        $newcomer = User::factory()->create();
-
-        $this->withToken($token)
-            ->postJson("/api/v1/organizations/{$organization->id}/users", [
-                'user_id' => $newcomer->id,
-                'role' => 'owner',
-            ])->assertStatus(403);
-    }
-
-    public function test_an_editor_cannot_manage_members_at_all(): void
-    {
-        $organization = $this->organization();
-        [, $token] = $this->member($organization, OrganizationRole::EDITOR);
-
-        $this->withToken($token)
-            ->postJson("/api/v1/organizations/{$organization->id}/users", [
-                'user_id' => User::factory()->create()->id,
-                'role' => 'viewer',
-            ])->assertStatus(403);
-    }
-
-    public function test_the_last_owner_cannot_be_demoted_or_removed(): void
-    {
-        $organization = $this->organization();
-        [$owner, $token] = $this->member($organization, OrganizationRole::OWNER);
-
-        $this->withToken($token)
-            ->putJson("/api/v1/organizations/{$organization->id}/users/{$owner->id}", ['role' => 'admin'])
-            ->assertStatus(422);
-
-        $this->withToken($token)
-            ->deleteJson("/api/v1/organizations/{$organization->id}/users/{$owner->id}")
-            ->assertStatus(422);
-    }
-
-    /**
-     * Owners are uncapped on purpose: with a cap of one, and the last-owner
-     * guard above, ownership could never be handed over.
-     */
-    public function test_an_owner_can_appoint_a_second_owner(): void
-    {
-        $organization = $this->organization();
-        [$first, $token] = $this->member($organization, OrganizationRole::OWNER);
-        $successor = User::factory()->create();
-
-        $this->withToken($token)
-            ->postJson("/api/v1/organizations/{$organization->id}/users", [
-                'user_id' => $successor->id,
-                'role' => 'owner',
-            ])->assertStatus(201);
-
-        // …and now the original may step down, which the guard refused while
-        // they were the only one.
-        $this->withToken($token)
-            ->putJson("/api/v1/organizations/{$organization->id}/users/{$first->id}", ['role' => 'admin'])
-            ->assertStatus(200);
     }
 
     // ------------------------------------------------------------- authorship
@@ -328,47 +203,6 @@ class RolesAndPermissionsTest extends TestCase
     }
 
     // ------------------------------------------------------ the repaired writes
-
-    public function test_creating_an_organization_makes_the_creator_its_owner(): void
-    {
-        // Previously a hard SQL error: the attach passed an `id` column that
-        // `organization_user` does not have.
-        $organization = $this->organization();
-        [$user, $token] = $this->member($organization, OrganizationRole::OWNER);
-
-        $response = $this->withToken($token)
-            ->postJson('/api/v1/organizations', ['name' => 'Brand New Org', 'type' => 'business']);
-        // 'business' is an OrganizationType value; the request used to validate
-        // against a different, non-existent list.
-
-        $response->assertStatus(201);
-
-        $this->assertDatabaseHas('organization_user', [
-            'organization_id' => $response->json('data.organization.id'),
-            'user_id' => $user->id,
-            'role' => OrganizationRole::OWNER->value,
-        ]);
-    }
-
-    public function test_registering_into_an_organization_uses_the_default_role(): void
-    {
-        $organization = $this->organization();
-
-        $response = $this->postJson('/api/v1/register', [
-            'name' => 'New Person',
-            'email' => 'new.person@example.test',
-            'password' => 'secret-password',
-            'password_confirmation' => 'secret-password',
-            'organization_id' => $organization->id,
-        ]);
-
-        $response->assertStatus(201);
-
-        $this->assertDatabaseHas('organization_user', [
-            'organization_id' => $organization->id,
-            'role' => OrganizationRole::default()->value,
-        ]);
-    }
 
     // ------------------------------------------------- permissions on the wire
 

@@ -15,6 +15,16 @@ The SDK versions independently of the TYDAL product release documented in
 > `1.1.0` tarball) but never released. `1.3.0` is the first release to carry
 > them, so upgrading from `1.0.1` picks up the whole vault write surface.
 
+## [2.0.0] — Unreleased
+
+### Removed (breaking)
+- `auth.login()`: people sign in to TYDAL only through TYDIR, the Eonity
+  account directory (TYDAL's `docs/architecture/TYDIR.md`); TYDAL has no
+  passwords of its own.
+- `organizations.addMember()`, `updateMemberRole()`, `removeMember()`: people
+  join, change role and leave in TYDIR; TYDAL follows its events. `members()`
+  stays, read only.
+
 ## [1.7.0] — 2026-10-08
 
 ### Added

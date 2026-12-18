@@ -42,27 +42,27 @@ Route::get('/h/{vaultHash}/{op}', [VaultNamespaceController::class, 'hashVaultOp
 
 // Reasoning is compute — POST, and throttled per IP on top of the ask policy.
 Route::post('/h/{vaultHash}/ask', [VaultNamespaceController::class, 'hashVaultAsk'])
-    ->middleware('throttle:20,1')
+    ->middleware('throttle:20,1,h.vault.ask')
     ->name('h.vault.ask');
 
 // Write at the boundary (VAULT_WRITE_METHODS.md §5) — POST, gated by a
 // write-capable vault key and the vault purpose's method set. The `/w/` segment
 // keeps it clear of the GET operation/link grammar above. Throttled per IP.
 Route::post('/h/{vaultHash}/w/{method}', [VaultNamespaceController::class, 'hashVaultWrite'])
-    ->middleware('throttle:30,1')
+    ->middleware('throttle:30,1,h.vault.write')
     ->name('h.vault.write');
 
 // Non-destructive write-auth probe (GET, no method) — must precede the
 // {linkHash} catch-all below so `/w` is not read as a link hash.
 Route::get('/h/{vaultHash}/w', [VaultNamespaceController::class, 'hashVaultWriteInfo'])
-    ->middleware('throttle:30,1')
+    ->middleware('throttle:30,1,h.vault.write.info')
     ->name('h.vault.write.info');
 
 // AITY's proposals for ingested resources — a read beside the write probe,
 // gated by a key that may `update`. Polled while the pipeline runs, hence the
 // looser throttle.
 Route::get('/h/{vaultHash}/w/suggestions', [VaultNamespaceController::class, 'hashVaultSuggestions'])
-    ->middleware('throttle:60,1')
+    ->middleware('throttle:60,1,h.vault.write.suggestions')
     ->name('h.vault.write.suggestions');
 
 Route::get('/h/{vaultHash}/{linkHash}', [VaultNamespaceController::class, 'hashEntry'])
@@ -87,23 +87,23 @@ Route::prefix('v/{orgSlug}/{vaultSlug}')
             ->name('v.operate');
 
         Route::post('/ask', 'vaultAsk')
-            ->middleware('throttle:20,1')
+            ->middleware('throttle:20,1,v.ask')
             ->name('v.ask');
 
         // Write at the boundary — human form of /h/{vaultHash}/w/{method}.
         Route::post('/w/{method}', 'vaultWrite')
-            ->middleware('throttle:30,1')
+            ->middleware('throttle:30,1,v.write')
             ->name('v.write');
 
         // Write-auth probe (GET) — before {resourceSlug} so `/w` is not read
         // as a resource slug.
         Route::get('/w', 'vaultWriteInfo')
-            ->middleware('throttle:30,1')
+            ->middleware('throttle:30,1,v.write.info')
             ->name('v.write.info');
 
         // Before {resourceSlug}/{fileSlug}, which would read it as a file.
         Route::get('/w/suggestions', 'vaultSuggestions')
-            ->middleware('throttle:60,1')
+            ->middleware('throttle:60,1,v.write.suggestions')
             ->name('v.write.suggestions');
 
         Route::get('/{resourceSlug}', 'resourceEntry')->name('v.resource');
@@ -118,3 +118,10 @@ Route::prefix('v/{orgSlug}/{vaultSlug}')
             ->whereIn('op', ['meta', 'chunks', 'download', 'renditions'])
             ->name('v.file.operate');
     });
+
+// TYDIR's entry token, posted by the browser from the person's Eonity account
+// (config/tydir.php; 404 unless TYDIR_URL is set). Exempt from CSRF: the
+// signed, single-use token is the proof.
+Route::post('/enter', [\App\Http\Controllers\API\TydirController::class, 'enter'])
+    ->middleware('throttle:30,1,tydir.enter')
+    ->name('tydir.enter');

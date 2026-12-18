@@ -84,9 +84,8 @@ See [DEPLOYMENT.md](DEPLOYMENT.md#several-installations-on-one-server).
 
 | Docker | Native | Provides | Needs |
 |---|---|---|---|
-| `docker exec -it -w /var/www/html tydal_app php artisan user:create --email=… [--org=SLUG --role=editor] [--superadmin]` | `cd backend && php artisan user:create …` | A user account (password asked hidden, or generated and shown once) | stack |
-| `docker exec -w /var/www/html tydal_app php artisan org:create --name="…" [--owner=EMAIL]` | `cd backend && php artisan org:create …` | An organization + its default workspace, owned by an existing user (default: oldest platform admin) | stack, the owner exists |
-| `docker exec -w /var/www/html tydal_app php artisan exhibitions:setup --org=SLUG [--index=…]` | `cd backend && php artisan exhibitions:setup …` | Same as `fullframe.sh setup` | stack, org (`org:create`) |
+| `docker exec -w /var/www/html tydal_app php artisan tydir:export /tmp/tydal-people.json` | `cd backend && php artisan tydir:export …` | People, organizations and memberships (ids and password hashes kept) for TYDIR's `tydal:import`; people and organizations are made in TYDIR (`docs/architecture/TYDIR.md`) | stack |
+| `docker exec -w /var/www/html tydal_app php artisan exhibitions:setup --org=SLUG [--index=…]` | `cd backend && php artisan exhibitions:setup …` | Same as `fullframe.sh setup` | stack, org (arrived from TYDIR) |
 | `docker exec -w /var/www/html tydal_app php artisan exhibitions:create --org=SLUG --name="…" [--curator=…]` | `cd backend && php artisan exhibitions:create …` | Same as `fullframe.sh create` | `setup` done |
 | `docker exec -w /var/www/html tydal_app php artisan mcp:token --org=SLUG` | `cd backend && php artisan mcp:token --org=SLUG` | Scoped API key on a machine user for `org-mcp` | seeded |
 | `docker exec -w /var/www/html tydal_app php artisan graph:rebuild --org=SLUG --tags --semantic` | `cd backend && php artisan graph:rebuild …` | `RELATED` edges from tag co-occurrence / embeddings | stack (embeddings for `--semantic`) |

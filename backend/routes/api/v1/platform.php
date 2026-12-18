@@ -25,23 +25,8 @@ Route::prefix('platform')
         Route::get('/organizations', [PlatformController::class, 'listOrganizations'])
             ->name('platform.organizations.list');
 
-        Route::post('/organizations', [PlatformController::class, 'createOrganization'])
-            ->name('platform.organizations.create');
-
         Route::get('/organizations/{id}', [PlatformController::class, 'showOrganization'])
             ->name('platform.organizations.show');
-
-        Route::put('/organizations/{id}', [PlatformController::class, 'updateOrganization'])
-            ->name('platform.organizations.update');
-
-        Route::delete('/organizations/{id}', [PlatformController::class, 'deleteOrganization'])
-            ->name('platform.organizations.delete');
-
-        Route::post('/organizations/{id}/suspend', [PlatformController::class, 'suspendOrganization'])
-            ->name('platform.organizations.suspend');
-
-        Route::post('/organizations/{id}/activate', [PlatformController::class, 'activateOrganization'])
-            ->name('platform.organizations.activate');
 
         Route::get('/organizations/{id}/workspaces', [PlatformController::class, 'listOrgWorkspaces'])
             ->name('platform.organizations.workspaces');
@@ -49,20 +34,6 @@ Route::prefix('platform')
         // ---------------------------------------------------------------
         // Users
         // ---------------------------------------------------------------
-        Route::get('/users', [PlatformController::class, 'listUsers'])
-            ->name('platform.users.list');
-
-        Route::post('/users', [PlatformController::class, 'createUser'])
-            ->name('platform.users.create');
-
-        Route::get('/users/{id}', [PlatformController::class, 'showUser'])
-            ->name('platform.users.show');
-
-        Route::put('/users/{id}', [PlatformController::class, 'updateUser'])
-            ->name('platform.users.update');
-
-        Route::delete('/users/{id}', [PlatformController::class, 'deleteUser'])
-            ->name('platform.users.delete');
 
         // ---------------------------------------------------------------
         // Collections
@@ -100,9 +71,4 @@ Route::prefix('platform')
         Route::get('/stats', [PlatformController::class, 'platformStats'])
             ->name('platform.stats');
 
-        Route::get('/settings', [PlatformController::class, 'getSettings'])
-            ->name('platform.settings.get');
-
-        Route::put('/settings', [PlatformController::class, 'updateSettings'])
-            ->name('platform.settings.update');
     });

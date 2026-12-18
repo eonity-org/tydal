@@ -15,7 +15,6 @@ use App\Services\ElasticsearchService;
 use App\Services\ExhibitionProvisioner;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Mockery;
@@ -169,30 +168,48 @@ class ExhibitionsCommandsTest extends TestCase
     // --curator
     // =========================================================================
 
-    public function test_create_with_a_new_curator_makes_their_account(): void
+    public function test_a_new_curator_is_invited_through_tydir_by_the_owner(): void
     {
+        config(['tydir.url' => 'https://account.example.org', 'tydir.internal_url' => '', 'tydir.service_credential' => 'tydsvc_test.secret']);
+        \Illuminate\Support\Facades\Http::fake(['account.example.org/*' => \Illuminate\Support\Facades\Http::response(
+            ['success' => true, 'data' => ['invitation' => ['email' => 'curator@example.org', 'role' => 'editor']]], 201)]);
         $this->artisan('exhibitions:setup', ['--org' => 'lucila', '--no-interaction' => true])->assertSuccessful();
 
-        $this->artisan('exhibitions:create', ['--org' => 'lucila', '--name' => 'Semana 42', '--curator' => 'curator@example.org', '--no-interaction' => true])
-            ->expectsOutputToContain('curator@example.org')
-            ->expectsOutputToContain('new account')
+        $this->artisan('exhibitions:create', ['--org' => 'lucila', '--name' => 'Semana 42', '--curator' => 'Curator@Example.org'])
+            ->expectsOutputToContain('invited through TYDIR as editor')
             ->assertSuccessful();
 
-        $curator = User::where('email', 'curator@example.org')->firstOrFail();
-        $this->assertSame('editor', $this->org->users()->where('users.id', $curator->id)->first()->pivot->role);
+        \Illuminate\Support\Facades\Http::assertSent(fn ($r) => $r->url() === "https://account.example.org/api/v1/service/organizations/{$this->org->id}/invitations"
+            && $r->hasHeader('Authorization', 'Bearer tydsvc_test.secret')
+            && $r['email'] === 'curator@example.org' && $r['role'] === 'editor' && $r['invited_by'] === $this->owner->id);
+        $this->assertNull(User::where('email', 'curator@example.org')->first(), 'No TYDAL account: TYDIR makes it');
     }
 
-    public function test_an_existing_member_is_never_downgraded(): void
+    public function test_an_existing_member_keeps_their_role(): void
     {
+        \Illuminate\Support\Facades\Http::fake();
         $this->artisan('exhibitions:setup', ['--org' => 'lucila', '--no-interaction' => true])->assertSuccessful();
         $admin = User::factory()->create(['email' => 'boss@example.org']);
         $this->org->users()->attach($admin->id, ['role' => 'admin']);
 
         $this->artisan('exhibitions:create', ['--org' => 'lucila', '--name' => 'Semana 42', '--curator' => 'boss@example.org', '--role' => 'viewer'])
-            ->expectsOutputToContain('their existing TYDAL password')
+            ->expectsOutputToContain('already a member (admin)')
             ->assertSuccessful();
 
         $this->assertSame('admin', $this->org->users()->where('users.id', $admin->id)->first()->pivot->role);
+        \Illuminate\Support\Facades\Http::assertNothingSent();
+    }
+
+    public function test_without_tydir_the_exhibition_is_made_and_the_curator_left_to_invite(): void
+    {
+        config(['tydir.url' => '', 'tydir.service_credential' => null]);
+        $this->artisan('exhibitions:setup', ['--org' => 'lucila', '--no-interaction' => true])->assertSuccessful();
+
+        $this->artisan('exhibitions:create', ['--org' => 'lucila', '--name' => 'Semana 42', '--curator' => 'curator@example.org'])
+            ->expectsOutputToContain('TYDIR is not configured')
+            ->assertFailed();
+
+        $this->assertSame(1, Vault::count(), 'The exhibition itself is ready');
     }
 
     public function test_a_bad_curator_option_stops_before_anything_is_created(): void
@@ -282,83 +299,5 @@ class ExhibitionsCommandsTest extends TestCase
         } finally {
             putenv('TYDAL_VIA_FULLFRAME_SH');
         }
-    }
-
-    // =========================================================================
-    // create: the new curator's password
-    // =========================================================================
-
-    public function test_the_curator_password_can_be_chosen_with_an_option(): void
-    {
-        $this->artisan('exhibitions:setup', ['--org' => 'lucila', '--no-interaction' => true])->assertSuccessful();
-
-        $this->artisan('exhibitions:create', [
-            '--org' => 'lucila', '--name' => 'Semana 42',
-            '--curator' => 'curator@example.org', '--curator-password' => 'chosen-secret-1',
-        ])
-            ->expectsOutputToContain('the one you chose')
-            ->doesntExpectOutputToContain('chosen-secret-1')
-            ->assertSuccessful();
-
-        $this->assertTrue(Hash::check('chosen-secret-1', User::where('email', 'curator@example.org')->value('password')));
-    }
-
-    public function test_the_curator_password_is_asked_hidden_and_confirmed(): void
-    {
-        $this->artisan('exhibitions:setup', ['--org' => 'lucila', '--no-interaction' => true])->assertSuccessful();
-
-        $this->artisan('exhibitions:create', ['--org' => 'lucila', '--name' => 'Semana 42', '--curator' => 'curator@example.org'])
-            ->expectsQuestion('Password for the new curator curator@example.org (leave empty to generate one)', 'typed-secret-9')
-            ->expectsQuestion('Repeat the password', 'typed-secret-9')
-            ->expectsOutputToContain('the one you chose')
-            ->assertSuccessful();
-
-        $this->assertTrue(Hash::check('typed-secret-9', User::where('email', 'curator@example.org')->value('password')));
-    }
-
-    public function test_an_empty_answer_generates_the_password(): void
-    {
-        $this->artisan('exhibitions:setup', ['--org' => 'lucila', '--no-interaction' => true])->assertSuccessful();
-
-        $this->artisan('exhibitions:create', ['--org' => 'lucila', '--name' => 'Semana 42', '--curator' => 'curator@example.org'])
-            ->expectsQuestion('Password for the new curator curator@example.org (leave empty to generate one)', '')
-            ->expectsOutputToContain('generated')
-            ->assertSuccessful();
-    }
-
-    public function test_a_mismatched_or_short_password_stops_before_anything_is_created(): void
-    {
-        $this->artisan('exhibitions:setup', ['--org' => 'lucila', '--no-interaction' => true])->assertSuccessful();
-
-        $this->artisan('exhibitions:create', ['--org' => 'lucila', '--name' => 'Semana 42', '--curator' => 'curator@example.org'])
-            ->expectsQuestion('Password for the new curator curator@example.org (leave empty to generate one)', 'typed-secret-9')
-            ->expectsQuestion('Repeat the password', 'typo-secret-9')
-            ->expectsOutputToContain('do not match')
-            ->assertFailed();
-        $this->artisan('exhibitions:create', [
-            '--org' => 'lucila', '--name' => 'Semana 42',
-            '--curator' => 'curator@example.org', '--curator-password' => 'short',
-        ])
-            ->expectsOutputToContain('at least 8 characters')
-            ->assertFailed();
-
-        $this->assertSame(0, Vault::count());
-        $this->assertFalse(User::where('email', 'curator@example.org')->exists());
-    }
-
-    public function test_an_existing_account_keeps_its_password(): void
-    {
-        $this->artisan('exhibitions:setup', ['--org' => 'lucila', '--no-interaction' => true])->assertSuccessful();
-        $existing = User::factory()->create(['email' => 'known@example.org', 'password' => Hash::make('their-own-pass')]);
-
-        $this->artisan('exhibitions:create', [
-            '--org' => 'lucila', '--name' => 'Semana 42',
-            '--curator' => 'known@example.org', '--curator-password' => 'attempted-overwrite',
-        ])
-            ->expectsOutputToContain('password is left unchanged')
-            ->expectsOutputToContain('their existing TYDAL password')
-            ->assertSuccessful();
-
-        $this->assertTrue(Hash::check('their-own-pass', $existing->fresh()->password));
     }
 }

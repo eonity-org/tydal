@@ -4,6 +4,56 @@ All notable changes to TYDAL are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.0.0/); this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **Signing in through TYDIR**, the Eonity account directory
+  (`docs/architecture/TYDIR.md`), the only way in. TYDIR's **Open TYDAL**
+  posts a signed entry token to `POST /enter`. TYDAL checks it, keeps
+  its copies of the person and the organization under TYDIR's ids (a new
+  organization gets its default workspace), and signs them in through a
+  one-time code (`/enter` in the screens, `POST /api/v1/auth/enter`). TYDIR's
+  signed events (`POST /api/v1/tydir/events`) keep roles, members,
+  organizations and sessions current. The sign-in page is **Sign in with your
+  Eonity account** (`VITE_TYDIR_URL`).
+- `php artisan tydir:export`: this install's people, organizations and
+  memberships, with their ids and password hashes, for TYDIR's `tydal:import`.
+- `docker-compose.tydir.yml`: TYDIR beside TYDAL, on the same MySQL.
+
+### Removed
+
+- **TYDAL's own accounts** (TYDAL always uses TYDIR): password sign-in
+  (`/login`, `/register`), `/auth/identify`, creating, renaming, pausing and
+  deleting organizations, adding, changing and removing members, the platform
+  users and settings endpoints; the `user:create` and `org:create` commands;
+  the Users, Organizations and Members screens, which now link to TYDIR.
+  `exhibitions:create --curator` invites the curator through TYDIR instead of
+  making a TYDAL account (`--curator-name`, `--curator-password` are gone).
+  `@tydal/client` 2.0.0 drops `auth.login` and the member-changing methods.
+  Released only together with TYDIR made public.
+
+### Security
+
+- **Roles come from the organization acted on.** Organization checks (viewing
+  an organization and its members) used the role of the organization the
+  person was *working in*: an admin of one organization could act on another
+  where they were only a viewer. They now use the role in the target
+  organization (`Permissions::roleIn`).
+- **`is_superadmin` and `is_active` are no longer mass-assignable** on users:
+  set only explicitly (TYDIR's entry and events).
+- **Rate limits are counted per route.** `throttle:N,1` shared one counter per
+  visitor across every limited route, so one route's traffic used up
+  another's budget. A reached limit now answers in plain words.
+
+### Upgrading
+
+TYDAL needs TYDIR: run it beside TYDAL (`docker-compose.tydir.yml`), move this
+install's people with `tydir:export` and TYDIR's `tydal:import`, and set
+`TYDIR_URL`, `TYDIR_INTERNAL_URL`, `TYDIR_SERVICE_CREDENTIAL`,
+`TYDAL_FRONTEND_URL` (backend) and `VITE_TYDIR_URL` (screens); see
+`docs/architecture/TYDIR.md`. No migrations.
+
 ## [1.5.0] — 2026-10-08 
 
 ### Added

@@ -4,6 +4,7 @@ namespace App\Policies;
 
 use App\Models\Organization;
 use App\Models\User;
+use App\Support\Permissions;
 use Illuminate\Auth\Access\HandlesAuthorization;
 
 class OrganizationPolicy
@@ -35,8 +36,9 @@ class OrganizationPolicy
      */
     public function view(User $user, Organization $organization): bool
     {
-        return $user->can('organizations.view')
-            && $user->organizations->contains('id', $organization->id);
+        // By the role in THIS organization (Permissions::roleIn), not the one
+        // the person is working in.
+        return Permissions::allowsIn($user, $organization, 'organizations.view');
     }
 
     /**
@@ -44,7 +46,8 @@ class OrganizationPolicy
      */
     public function create(User $user): bool
     {
-        return $user->can('organizations.create');
+        // Platform administrators only (before() lets them through).
+        return false;
     }
 
     /**
@@ -60,8 +63,7 @@ class OrganizationPolicy
      */
     public function update(User $user, Organization $organization): bool
     {
-        return $user->can('organizations.update')
-            && $user->organizations->contains('id', $organization->id);
+        return Permissions::allowsIn($user, $organization, 'organizations.update');
     }
 
     /**
@@ -69,7 +71,6 @@ class OrganizationPolicy
      */
     public function delete(User $user, Organization $organization): bool
     {
-        return $user->can('organizations.delete')
-            && $user->organizations->contains('id', $organization->id);
+        return Permissions::allowsIn($user, $organization, 'organizations.delete');
     }
 }

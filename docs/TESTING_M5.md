@@ -157,10 +157,9 @@ Login: `superadmin@tydal.test` / the `TYDAL_SUPERADMIN_PASSWORD` in
    API form, for scripting:
 
    ```bash
-   TOKEN=$(curl -s -X POST http://localhost:8000/api/v1/login \
-     -H 'Content-Type: application/json' -H 'Accept: application/json' \
-     -d '{"email":"superadmin@tydal.test","password":"<your password>"}' \
-     | python3 -c 'import sys,json; print(json.load(sys.stdin)["data"]["token"])')
+   # A session token: sign in through TYDIR, then copy the `JWT` cookie from the
+   # browser (TYDAL has no password sign-in of its own).
+   TOKEN='<the JWT cookie>'
 
    curl -s -X POST http://localhost:8000/api/v1/platform/vaults/<VAULT-ID>/signed-urls \
      -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \

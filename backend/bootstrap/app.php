@@ -44,6 +44,9 @@ return Application::configure(basePath: dirname(__DIR__))
             // by a write vault key, not a session (VAULT_WRITE_METHODS.md §5).
             'v/*/*/w/*',
             'h/*/w/*',
+            // TYDIR's entry token: posted from the Eonity account's page; the
+            // signed, single-use token is the proof (TydirController).
+            'enter',
         ]);
 
         // This is a pure-API app — there is no `login` route to redirect to.
@@ -59,6 +62,17 @@ return Application::configure(basePath: dirname(__DIR__))
         });
     })
     ->withExceptions(function (Exceptions $exceptions) {
+        // A limit reached (throttle): say what to do, not "Too Many Attempts."
+        $exceptions->render(function (\Illuminate\Http\Exceptions\ThrottleRequestsException $e, Request $request) {
+            if ($request->expectsJson() || $request->is('api/*')) {
+                return response()->json([
+                    'success' => false,
+                    'code' => 'too_many_tries',
+                    'message' => 'Too many tries in a short time. Wait a minute and try again.',
+                ], 429, $e->getHeaders());
+            }
+        });
+
         // Force AuthenticationException to render as JSON for API requests so
         // the SPA receives a clean 401 instead of a redirect attempt.
         $exceptions->render(function (AuthenticationException $e, Request $request) {

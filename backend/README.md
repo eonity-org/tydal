@@ -73,8 +73,8 @@ The test suite includes integration checks for Tika, Elasticsearch, and the conf
 
 All API routes are registered under `/api/v1`.
 
-- `POST /login`, `POST /register`, `GET /me`, `POST /logout`, `POST /refresh`
-- `/organizations` and organization user management
+- `POST /enter` (web: TYDIR's entry token), `POST /auth/enter`, `POST /tydir/events`, `GET /me`, `POST /logout`, `POST /refresh`
+- `/organizations`: the organizations a person belongs to (read only; managed in TYDIR) and switching
 - `/workspaces`, workspace catalogues, workspace Q&A, workspace vault links
 - `/collections`, `/collection-schemes`, `/search-indexes`
 - `/categories`, `/semantic-tags`

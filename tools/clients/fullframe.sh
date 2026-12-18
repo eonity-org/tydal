@@ -16,8 +16,7 @@ usage() {
   cat <<'EOF'
 Usage: fullframe.sh setup  --org=SLUG [--index=INDEX] [--collection=Photos] [--language=es]
        fullframe.sh create --org=SLUG --name="Exhibition name" [--slug=SLUG]
-                           [--curator=EMAIL [--curator-name="Name"] [--role=editor]
-                            [--curator-password=…]]
+                           [--curator=EMAIL [--role=editor]]
 
   setup    once per organization (safe to re-run): photo_exhibition scheme,
            its index (or --index=tydal_multimedia to share one), and the
@@ -25,12 +24,11 @@ Usage: fullframe.sh setup  --org=SLUG [--index=INDEX] [--collection=Photos] [--l
            default en; a re-run with --language corrects it)
            → artisan exhibitions:setup
   create   once per exhibition: workspace, private gallery vault, read + write
-           keys, and optionally the curator's TYDAL account + membership.
-           A NEW curator's password is asked (hidden, typed twice; empty =
-           generated) unless --curator-password is given; an existing
-           account keeps its own.  → artisan exhibitions:create
-           Prints the vault URL, both keys (and a generated password) ONCE —
-           paste them into FullFrame's studio → "Connect an exhibition".
+           keys, and optionally the curator, invited to the organization
+           through TYDIR (they make their Eonity account from its email).
+           → artisan exhibitions:create
+           Prints the vault URL and both keys ONCE — paste them into
+           FullFrame's studio → "Connect an exhibition".
 
 Interactive from a terminal (prompts for what you left out); from a pipe or
 script it never prompts and uses the defaults. Tier-aware (runs artisan in
@@ -51,7 +49,7 @@ esac
 . "$SCRIPT_DIR/../lib/tier.lib.sh"
 INFRA="$(detect_infra "$BACKEND_DIR/.env" "$COMPOSE")"
 
-# From a terminal the commands may ask (language, curator password), so the
+# From a terminal the commands may ask (the language), so the
 # container gets a TTY; from a pipe/script they must not, so -T and
 # --no-interaction make them fall back to the defaults.
 if [ -t 0 ] && [ -t 1 ]; then

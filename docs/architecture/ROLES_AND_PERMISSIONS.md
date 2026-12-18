@@ -184,31 +184,21 @@ collection pins a field contract, a search index and the facets of everything in
 it, so self-service creation is bounded. Platform administrators are exempt — the
 cap governs a tenant's people, not the operators.
 
-## TYDAL as identity provider for products
+## Signing in through TYDIR
 
-A product can let people sign in with their TYDAL account without ever holding
-a TYDAL credential for them. `POST /api/v1/auth/identify` takes an email and
-password and returns the user and their organizations with roles
-(`{ data: { user, organizations: [{ id, slug, name, role }] } }`). It creates **no
-token and no session** — unlike `/login`, which rotates the user's session
-tokens and would sign them out of the SPA — so the product only learns *who*
-someone is. It is rate-limited per email (5 attempts a minute: a product calls
-from one server address for all its users) under a per-IP ceiling.
+TYDAL has no accounts of its own. People, organizations and roles live in TYDIR,
+the Eonity account directory: **Open TYDAL** there posts a signed entry token
+to `POST /enter`, which brings TYDAL's copy of the person and the organization up
+to date (same ids as TYDIR) with their role, and TYDIR's signed events keep the
+copies current (`docs/architecture/TYDIR.md`). The roles above apply to those
+copies; TYDIR has a `client` role, which reads here as a viewer.
 
-FullFrame's studio uses it: owner / admin / editor manage their organization's
-exhibitions, a viewer gets a read-only studio, a platform admin signs in as the
-installation admin. Exhibitions are filed under the vault's organization, which
-the write-key probe (`GET …/w`) reports to write-key holders only. Revoking
-access in TYDAL takes effect at the product's next sign-in (FullFrame keeps
-curator sessions to 12 hours). `exhibitions:create --curator=email` creates or
-reuses the user and adds them to the organization.
+Products that used TYDAL as their identity provider (FullFrame's studio and its
+`/auth/identify`) sign people in through TYDIR's entry token instead.
 
-**Sign-in rate limits.** `/login` allows 5 failed attempts per email *and*
-address a minute (a stranger can't lock an owner out from elsewhere), under a
-per-address ceiling of 20 a minute against trying many emails; a success clears
-the count. `/auth/identify` counts per email (5 a minute, 60 per address).
-`/register` is capped at 10 a minute per address. A limited request gets 429
-with `Retry-After`, and the SPA shows TYDAL's message.
+**Limits.** Each route counts its own (`throttle:N,1,<route>`): `/enter` 30 a
+minute per address, `/auth/enter` 20. A limited request gets 429 with
+`Retry-After`, and the SPA shows TYDAL's message.
 
 ## Guards worth knowing
 

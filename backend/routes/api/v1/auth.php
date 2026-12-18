@@ -8,27 +8,23 @@ use Illuminate\Support\Facades\Route;
 | Authentication Routes
 |--------------------------------------------------------------------------
 |
-| Routes for user authentication and session management using Laravel Sanctum.
+| Sessions of TYDAL's screens (Sanctum tokens), opened through TYDIR.
 |
 */
 
-// Per-IP ceilings. `login` also counts failed attempts per email + address in
-// the controller (5 a minute); these stop one address from sweeping many
-// emails, or from creating accounts in bulk.
-Route::post('/register', [AuthController::class, 'register'])
-    ->middleware('throttle:10,1')
-    ->name('auth.register');
+// People sign in through TYDIR, the Eonity account directory
+// (docs/architecture/TYDIR.md): its entry token arrives at POST /enter
+// (routes/web.php); TYDAL has no passwords of its own to check.
 
-Route::post('/login', [AuthController::class, 'login'])
-    ->middleware('throttle:20,1')
-    ->name('auth.login');
+// TYDAL's screens trade TYDIR's one-time entry code for a session (TydirController).
+Route::post('/auth/enter', [\App\Http\Controllers\API\TydirController::class, 'exchange'])
+    ->middleware('throttle:20,1,auth.enter')
+    ->name('auth.enter');
 
-// Identity check for products using TYDAL as their identity provider (e.g.
-// FullFrame's studio): no token, no session. Per-email limit in the
-// controller; this is the per-IP ceiling for the product's server.
-Route::post('/auth/identify', [AuthController::class, 'identify'])
-    ->middleware('throttle:60,1')
-    ->name('auth.identify');
+// TYDIR's signed events (TYDIR's docs/products.md): keep people, organizations and roles current.
+Route::post('/tydir/events', [\App\Http\Controllers\API\TydirController::class, 'events'])
+    ->middleware('throttle:600,1,tydir.events')
+    ->name('tydir.events');
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/me', [AuthController::class, 'me'])

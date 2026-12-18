@@ -1,8 +1,10 @@
 /**
  * `auth` namespace — the authentication endpoints.
  *
- *  - `login` / `refresh` are `raw` (callers read the whole `{ data: { token,
+ *  - `refresh` is `raw` (callers read the whole `{ data: { token,
  *    expires_in } }` body, which is NOT the standard `success`-wrapped shape).
+ *  - No `login`: people sign in to TYDAL through TYDIR, the Eonity account
+ *    directory (TYDAL's docs/architecture/TYDIR.md).
  *  - `me` uses the standard envelope → unwraps to `{ user }`.
  *  - `logout` is fire-and-forget.
  *
@@ -12,11 +14,6 @@ import type { Http } from './http.js'
 
 export function authNamespace(http: Http) {
   return {
-    /** Exchange credentials for a token (raw body; no token required). */
-    login<T = unknown>(email: string, password: string): Promise<T> {
-      return http.post<T>('/login', { body: { email, password }, raw: true })
-    },
-
     /** Invalidate the current token server-side. */
     logout(): Promise<unknown> {
       return http.post('/logout')

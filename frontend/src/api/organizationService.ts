@@ -112,24 +112,8 @@ class OrganizationService {
     return body?.users ?? []
   }
 
-  async addMember(
-    organizationId: string | number,
-    member: { userId?: string | number; email?: string; role: OrgRole },
-  ): Promise<void> {
-    await tydal.organizations.addMember(organizationId, member)
-  }
 
-  async updateMemberRole(
-    organizationId: string | number,
-    userId: string | number,
-    role: OrgRole,
-  ): Promise<void> {
-    await tydal.organizations.updateMemberRole(organizationId, userId, role)
-  }
 
-  async removeMember(organizationId: string | number, userId: string | number): Promise<void> {
-    await tydal.organizations.removeMember(organizationId, userId)
-  }
 }
 
 export default new OrganizationService()

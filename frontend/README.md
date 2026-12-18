@@ -78,7 +78,7 @@ src/utils/        Shared utility functions
 
 ## Authentication
 
-The frontend uses the backend token returned by `POST /api/v1/login`. The token is stored in a browser cookie named `JWT` and sent as a Bearer token by the API service layer.
+People sign in through TYDIR, the Eonity account directory (`VITE_TYDIR_URL`; `docs/architecture/TYDIR.md`): its entry lands on `/enter?code=…`, which trades the one-time code for TYDAL's session token (`POST /api/v1/auth/enter`). The token is stored in a browser cookie named `JWT` and sent as a Bearer token by the API service layer.
 
 ## Notes for Contributors
 

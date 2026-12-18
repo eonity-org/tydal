@@ -1,6 +1,6 @@
 import { FolderOpen, Groups, LocalOffer } from '@mui/icons-material'
 import SettingsShell, { type SettingsTab } from '../components/admin/SettingsShell'
-import OrgMembersTab from '../components/admin/OrgMembersTab'
+import TydirLinkTab from '../components/admin/TydirLinkTab'
 import OrgCollectionsTab from '../components/admin/OrgCollectionsTab'
 import SemanticTagsTab from '../components/admin/SemanticTagsTab'
 
@@ -20,7 +20,10 @@ import SemanticTagsTab from '../components/admin/SemanticTagsTab'
  * reason for two copies.
  */
 const TABS: SettingsTab[] = [
-  { id: 'members', label: 'Members', Icon: Groups, render: () => <OrgMembersTab /> },
+  { id: 'members', label: 'Members', Icon: Groups, render: () => (
+    <TydirLinkTab title="Members" path="/organization" button="Open Members in Eonity"
+      text="The organization's people, their roles and invitations are managed in the Eonity account directory. TYDAL follows every change." />
+  ) },
   { id: 'collections', label: 'Collections', Icon: FolderOpen, render: () => <OrgCollectionsTab /> },
   { id: 'tags', label: 'Tags', Icon: LocalOffer, render: () => <SemanticTagsTab /> },
 ]

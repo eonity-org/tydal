@@ -66,8 +66,8 @@ with an API key bound to one organization and one member.
 php artisan mcp:token --org=SLUG --abilities=read,ask,write --days=90
 ```
 
-Give the key to a **dedicated member** (for example *MCP Service*, created with
-`user:create`) whose role is the lowest that does the job: **viewer** to read,
+Give the key to a **dedicated member** (for example *MCP Service*, invited in
+TYDIR, the Eonity account directory) whose role is the lowest that does the job: **viewer** to read,
 **editor** to describe and tag what it uploads, **admin** only if it must edit
 everyone's resources or manage workspaces. The key's abilities narrow what the
 member can do; they never widen it.

@@ -14,16 +14,15 @@ import {
 const API_BASE_URL = 'http://api.test/api/v1'
 
 export const handlers = [
-  // Authentication endpoints — paths match authService.ts: /login, /logout, /me, /refresh
-  http.post(`${API_BASE_URL}/login`, async ({ request }) => {
-    const body = await request.json() as { email?: string; password?: string }
-    const { email, password } = body
-
-    if (email === 'test@tydal.com' && password === 'password123') {
-      return HttpResponse.json(mockLoginResponse)
+  // Authentication endpoints — paths match authService.ts: /auth/enter (TYDIR's
+  // one-time code), /logout, /me, /refresh
+  http.post(`${API_BASE_URL}/auth/enter`, async ({ request }) => {
+    const body = await request.json() as { code?: string }
+    if (body.code === 'good-code') {
+      // As TydirController@exchange answers: the standard envelope.
+      return HttpResponse.json({ success: true, ...mockLoginResponse })
     }
-
-    return HttpResponse.json({ error: 'Invalid credentials' }, { status: 401 })
+    return HttpResponse.json({ success: false, message: 'This sign-in has expired.' }, { status: 410 })
   }),
 
   http.post(`${API_BASE_URL}/logout`, async () => {
@@ -376,15 +375,4 @@ export const handlers = [
 
   // ── Error scenarios ─────────────────────────────────────────────────────────
 
-  // Error scenarios
-  http.post(`${API_BASE_URL}/login`, async ({ request }) => {
-    const body = await request.json() as { email?: string }
-    const { email } = body
-
-    if (email === 'error@test.com') {
-      return HttpResponse.json({ error: 'Server error' }, { status: 500 })
-    }
-
-    return HttpResponse.json(mockLoginResponse)
-  }),
 ]

@@ -4,6 +4,7 @@ import { GlobalStyles } from '@mui/material'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import HomePage from './pages/HomePage'
 import LoginPage from './pages/LoginPage'
+import EnterPage from './pages/EnterPage'
 import DesigningPage from './pages/DesigningPage'
 import AdminPage from './pages/AdminPage'
 import TrashPage from './pages/TrashPage'
@@ -67,6 +68,8 @@ function AppWithTheme() {
         <Routes>
           {/* Public routes */}
           <Route path="/login" element={<LoginPage />} />
+          {/* Signed in through TYDIR: the entry's one-time code (EnterPage). */}
+          <Route path="/enter" element={<EnterPage />} />
 
           {/* Protected routes */}
           <Route

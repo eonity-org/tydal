@@ -27,37 +27,8 @@ export function organizationsNamespace(http: Http) {
     members<T = unknown>(organizationId: string | number, opts?: { signal?: AbortSignal }): Promise<T> {
       return http.get<T>(`/organizations/${organizationId}/users`, { signal: opts?.signal })
     },
-
-    /**
-     * Add a member. Identify them by `userId` or, when you only know their
-     * address, by `email` — an organization admin cannot look up user ids.
-     */
-    addMember<T = unknown>(
-      organizationId: string | number,
-      member: { userId?: string | number; email?: string; role: string },
-    ): Promise<T> {
-      return http.post<T>(`/organizations/${organizationId}/users`, {
-        body: {
-          ...(member.userId !== undefined ? { user_id: member.userId } : {}),
-          ...(member.email !== undefined ? { email: member.email } : {}),
-          role: member.role,
-        },
-      })
-    },
-
-    /** Change a member's role. */
-    updateMemberRole<T = unknown>(
-      organizationId: string | number,
-      userId: string | number,
-      role: string,
-    ): Promise<T> {
-      return http.put<T>(`/organizations/${organizationId}/users/${userId}`, { body: { role } })
-    },
-
-    /** Remove a member from the organization. */
-    removeMember<T = unknown>(organizationId: string | number, userId: string | number): Promise<T> {
-      return http.delete<T>(`/organizations/${organizationId}/users/${userId}`)
-    },
+    // Adding, changing and removing members happen in TYDIR (its invitations
+    // and roles); TYDAL follows its events.
   }
 }
 

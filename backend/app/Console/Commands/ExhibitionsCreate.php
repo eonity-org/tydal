@@ -2,7 +2,6 @@
 
 namespace App\Console\Commands;
 
-use App\Console\Concerns\AsksForNewPassword;
 use App\Services\ExhibitionProvisioner;
 use Illuminate\Console\Command;
 use RuntimeException;
@@ -15,15 +14,11 @@ use RuntimeException;
  */
 class ExhibitionsCreate extends Command
 {
-    use AsksForNewPassword;
-
     protected $signature = 'exhibitions:create
         {--org= : Organization slug or UUID}
         {--name= : Exhibition name (the vault and workspace are named after it)}
         {--slug= : Vault address slug (default: from the name)}
-        {--curator= : Email of the curator who runs it in FullFrame (TYDAL user created or reused)}
-        {--curator-name= : Name for a newly created curator (default: from the email)}
-        {--curator-password= : Password for a newly created curator (min 8). Omitted: asked (hidden) when interactive, else generated. Prefer the prompt — a value here lands in shell history}
+        {--curator= : Email of the curator who runs it in FullFrame: invited to the organization through TYDIR}
         {--role=editor : Curator role in the organization: viewer (read-only), editor or admin}';
 
     protected $description = 'Create a photo exhibition (FullFrame): workspace, private gallery vault and its read + write keys';
@@ -32,7 +27,7 @@ class ExhibitionsCreate extends Command
     {
         $organization = $provisioner->organization((string) $this->option('org'));
         if (! $organization) {
-            $this->error('Organization not found. Pass --org=<slug|uuid>, or create it first: php artisan org:create --name="…" --owner=<email>.');
+            $this->error('Organization not found. Pass --org=<slug|uuid>. Organizations are created in TYDIR and arrive here with their first member.');
 
             return self::FAILURE;
         }
@@ -56,14 +51,6 @@ class ExhibitionsCreate extends Command
             $this->error('--role must be one of: '.implode(', ', ExhibitionProvisioner::CURATOR_ROLES).'.');
 
             return self::FAILURE;
-        }
-        $password = null;
-        if ($curatorEmail !== null) {
-            $given = $this->option('curator-password');
-            $password = $this->newPassword($curatorEmail, $given !== null ? (string) $given : null, '--curator-password', 'curator');
-            if ($password === false) {
-                return self::FAILURE;
-            }
         }
 
         try {
@@ -96,28 +83,18 @@ class ExhibitionsCreate extends Command
             return self::SUCCESS;
         }
         try {
-            $curator = $provisioner->curator(
-                $organization,
-                $curatorEmail,
-                $this->option('curator-name') !== null ? (string) $this->option('curator-name') : null,
-                $role,
-                $password,
-            );
+            $curator = $provisioner->curator($organization, $curatorEmail, $role);
         } catch (RuntimeException $e) {
             $this->newLine();
-            $this->error("Curator not added: {$e->getMessage()} The exhibition above is ready; add them in TYDAL.");
+            $this->error("Curator not invited: {$e->getMessage()} The exhibition above is ready; invite them from the organization's Members in TYDIR.");
 
             return self::FAILURE;
         }
 
         $this->newLine();
-        $this->line("Curator — signs into FullFrame's studio with their TYDAL account ({$curator['role']}):");
-        $this->line("  Email    : {$curator['user']->email}");
-        $this->line(match (true) {
-            $curator['password'] !== null => "  Password : {$curator['password']}   (new account, generated — shown only now; they can change it in TYDAL)",
-            $curator['created'] => '  Password : the one you chose   (new account)',
-            default => '  Password : their existing TYDAL password',
-        });
+        $this->line($curator['invited']
+            ? "Curator — invited through TYDIR as {$curator['role']}: {$curator['email']} gets an email, makes their Eonity account and signs into FullFrame's studio with it."
+            : "Curator — {$curator['email']} is already a member ({$curator['role']}); change their role in TYDIR if needed.");
 
         return self::SUCCESS;
     }

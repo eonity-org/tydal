@@ -1,34 +1,21 @@
 import { useState, useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
 import {
   Box,
   Stack,
   Typography,
   Paper,
   Alert,
-  CircularProgress,
 } from '@mui/material'
 import Button from '../components/ui/Button'
-import TextField from '../components/ui/TextField'
-import authService from '../api/authService'
+import { TYDIR_URL, tydirHref } from '../constants/tydir'
 import tydalLogo from '../assets/tydal-logo.png'
 
 /**
- * TYDAL Login Page Component
- *
- * Provides authentication form for users to login to TYDAL.
- *
- * @example
- * ```tsx
- * <LoginPage />
- * ```
+ * TYDAL's sign-in: through TYDIR, the Eonity account directory
+ * (docs/architecture/TYDIR.md). TYDAL has no passwords of its own; TYDIR's
+ * Open TYDAL comes back through /enter (EnterPage).
  */
 function LoginPage() {
-  const navigate = useNavigate()
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
   const [info, setInfo] = useState<string | null>(null)
 
   // Surface a friendly notice when the user landed here from an expired session.
@@ -40,62 +27,6 @@ function LoginPage() {
       }
     } catch { /* sessionStorage unavailable */ }
   }, [])
-
-  const handleSubmit = async (event: React.FormEvent) => {
-    event.preventDefault()
-
-    if (!email || !password) {
-      setError('Please enter both email and password')
-      return
-    }
-
-    setLoading(true)
-    setError(null)
-
-    try {
-      const response = await authService.login(email, password)
-
-      // Debug logging
-      console.log('Login response:', response)
-
-      // Check if login failed - token is nested in data object
-      // Tydal backend uses 'token' field instead of 'access_token'
-      if (!response.data?.token) {
-        // Extract error message from response
-        let errorMessage = 'Login failed. Please try again.'
-
-        if (response.error) {
-          if (typeof response.error === 'string') {
-            errorMessage = response.error
-          } else if (typeof response.error === 'object') {
-            // Error is an object with field-specific errors
-            const errorMessages = Object.values(response.error).flat()
-            errorMessage = errorMessages.join(', ')
-          }
-        } else if (response.message) {
-          // TYDAL's own reason — "Invalid credentials", or how long to wait
-          // after too many attempts.
-          errorMessage = response.message
-        }
-
-        setError(errorMessage)
-        setLoading(false)
-        return
-      }
-
-      // Login successful — return to where the user was, if we stashed it.
-      let returnTo = '/'
-      try {
-        const stashed = sessionStorage.getItem('tydal:return_to')
-        sessionStorage.removeItem('tydal:return_to')
-        if (stashed && stashed !== '/login') returnTo = stashed
-      } catch { /* sessionStorage unavailable */ }
-      navigate(returnTo)
-    } catch (err) {
-      setError('An unexpected error occurred. Please try again.')
-      setLoading(false)
-    }
-  }
 
   return (
     <Box
@@ -141,52 +72,20 @@ function LoginPage() {
             </Alert>
           )}
 
-          {/* Error message */}
-          {error && (
-            <Alert severity="error" onClose={() => setError(null)}>
-              {error}
+
+          {/* People sign in through TYDIR, the Eonity account directory (docs/architecture/TYDIR.md). */}
+          {TYDIR_URL ? (
+            <Button variant="contained" fullWidth sx={{ py: 1.5 }} href={tydirHref('/')}>
+              Sign in with your Eonity account
+            </Button>
+          ) : (
+            <Alert severity="warning">
+              This TYDAL has no account directory set: set VITE_TYDIR_URL to TYDIR's address.
             </Alert>
           )}
 
-          {/* Login form */}
-          <form onSubmit={handleSubmit}>
-            <Stack spacing={2}>
-              <TextField
-                label="Email"
-                type="email"
-                fullWidth
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                disabled={loading}
-                autoFocus
-                required
-              />
-
-              <TextField
-                label="Password"
-                type="password"
-                fullWidth
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                disabled={loading}
-                required
-              />
-
-              <Button
-                type="submit"
-                variant="contained"
-                fullWidth
-                disabled={loading}
-                sx={{ py: 1.5 }}
-              >
-                {loading ? <CircularProgress size={24} color="inherit" /> : 'Login'}
-              </Button>
-            </Stack>
-          </form>
-
-          {/* Footer info */}
           <Typography variant="caption" color="text.secondary" sx={{ textAlign: 'center' }}>
-            Enter your credentials to access the system
+            One account for TYDAL and TYKERF.
           </Typography>
         </Stack>
       </Paper>

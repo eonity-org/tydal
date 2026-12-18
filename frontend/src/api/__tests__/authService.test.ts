@@ -16,25 +16,17 @@ describe('authService', () => {
     })
   })
 
-  describe('login', () => {
-    it('should successfully login with valid credentials', async () => {
-      const response = await authService.login('test@tydal.com', 'password123')
+  // People sign in through TYDIR: its entry sends the screens a one-time code.
+  describe('enterWithCode', () => {
+    it('opens a session with a valid one-time code', async () => {
+      await authService.enterWithCode('good-code')
 
-      expect(response.data?.token).toBe('mock-jwt-token-12345')
       expect(authService.getToken()).toBe('mock-jwt-token-12345')
     })
 
-    it('should fail with invalid credentials', async () => {
-      const response = await authService.login('test@tydal.com', 'wrongpassword')
-
-      expect(response.error).toBeTruthy()
+    it('refuses a used or expired code and keeps no token', async () => {
+      await expect(authService.enterWithCode('used-code')).rejects.toThrow()
       expect(authService.getToken()).toBeNull()
-    })
-
-    it('should handle server errors', async () => {
-      const response = await authService.login('error@test.com', 'password123')
-
-      expect(response.error).toBeTruthy()
     })
   })
 

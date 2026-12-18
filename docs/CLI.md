@@ -360,40 +360,21 @@ php artisan graph:materialize --min-size=3      # ignore tiny clusters
 
 ## Users and organizations
 
-Two composable steps, the same things the admin UI does. A user can exist
-without an organization (registration allows it too), so the usual order for
-a new tenant is: create the person, then the organization they own.
+TYDAL has no accounts of its own: people, organizations and roles are made and
+changed in TYDIR, the Eonity account directory, and reach TYDAL by its entry
+token and its events (`docs/architecture/TYDIR.md`). Use TYDIR's
+`user:create` and `org:create`, its screens, or its invitations.
+
+### `tydir:export`
 
 ```bash
-php artisan user:create --email=owner@lucila.org --name="Lucila Owner"   # password asked (hidden)
-php artisan org:create  --name="Lucila" --owner=owner@lucila.org          # → slug lucila
+php artisan tydir:export /tmp/tydal-people.json
 ```
 
-### `user:create`
-
-Creates one account. `--password=` sets it (min 8); omitted, an interactive run
-asks for it hidden and typed twice (empty = generated), a non-interactive one
-generates it. A generated password is printed **once**. Prefer the prompt: a
-value on the command line lands in shell history. Refuses an email that
-already has an account (including a soft-deleted one) and leaves it untouched.
-
-`--superadmin` makes them a platform administrator. `--org=SLUG` adds them to
-an existing organization with `--role=` viewer | editor (default) | admin, and
-makes it the one they land in. Ownership is never given here; it comes from
-`org:create --owner`.
-
-### `org:create`
-
-Creates an organization with its default **All Resources** workspace.
-`--slug=` defaults to one derived from `--name` and must be free. `--type=`
-is business (default), individual, educational, government or non_profit.
-`--description=` is optional.
-
-`--owner=EMAIL` must be an **existing** user (run `user:create` first; the
-command never creates one as a side effect). They become its `owner`, own
-the default workspace, and land in it on their next login if they had no
-organization yet. Without `--owner`, the oldest platform admin owns it, and
-the command fails if there is none.
+Writes this install's people, organizations and memberships, with their ids and
+password hashes, for TYDIR's `php artisan tydal:import` (an install that had
+people before TYDIR moves them once). The file is readable by its owner only;
+delete every copy once imported.
 
 ## MCP access
 
@@ -472,7 +453,7 @@ Once per exhibition.
 
 ```bash
 php artisan exhibitions:create --org=lucila --name="Semana 42" [--slug=semana-42] \
-  [--curator=ana@example.org [--curator-name="Ana Ruiz"] [--role=editor] [--curator-password=…]]
+  [--curator=ana@example.org [--role=editor]]
 ```
 
 Creates the exhibition's workspace and a **private gallery vault** that shows
@@ -482,20 +463,14 @@ publish, `w:ingest/update/withdraw` for uploads). Prints the shared vault URL
 and both keys — paste them into FullFrame's *Connect an exhibition*. The keys
 are shown only once. Refuses a slug already used by a vault in the organization.
 
-`--curator` gives someone the studio: it creates the TYDAL user or reuses an
-existing one, and makes them a member of
-the organization with `--role` — `editor` (default) manages exhibitions,
-`viewer` gets a read-only studio, `admin` also administers the organization in
-TYDAL. An existing higher role is never lowered; ownership is never granted.
-They sign into FullFrame's studio with that TYDAL account.
-
-A **new** account's password is yours to choose. An interactive run asks for it
-(hidden, typed twice; leave it empty to generate one, printed once).
-`--curator-password=…` sets it without a prompt, but it lands in your shell
-history, so prefer the prompt. A non-interactive run without it generates one.
-Passwords need at least 8 characters, and a bad or mismatched one stops the
-command **before** anything is created. An **existing** account's password is
-never changed; `--curator-password` is ignored for it, with a warning.
+`--curator` gives someone the studio: TYDIR invites them to the organization
+with `--role` (`editor`, the default, manages exhibitions; `viewer` gets a
+read-only studio; `admin` also administers the organization), on behalf of
+its owner. They make their Eonity account from TYDIR's email and sign into
+FullFrame's studio with it. Someone already a member keeps their role (change it
+in TYDIR); ownership is never granted. It needs `TYDIR_SERVICE_CREDENTIAL`
+(TYDIR's `tydir:service-client tydal`); without it the exhibition is made and
+the command says to invite the curator from TYDIR.
 
 ## Housekeeping (scheduled — see `bootstrap/app.php`)
 

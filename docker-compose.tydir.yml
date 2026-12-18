@@ -1,0 +1,43 @@
+# TYDIR, the Eonity account directory, beside this TYDAL (docs/architecture/TYDIR.md):
+# people, organizations and roles, which TYDAL signs people in through.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.tydir.yml up -d
+#
+# The image is TYDIR's (`docker build -t tydir .` in its repository). Its
+# database `tydir` lives on this stack's MySQL; its settings are in
+# tydir.env (from TYDIR's backend/.env.example; DB_HOST=mysql), never
+# committed (.gitignore).
+
+services:
+  tydir:
+    image: ${TYDIR_IMAGE:-tydir:latest}
+    container_name: ${TYDAL_STACK:-tydal}_tydir
+    env_file: ${TYDIR_ENV_FILE:-./tydir.env}
+    ports:
+      - "127.0.0.1:${TYDAL_TYDIR_PORT:-8110}:80"
+    depends_on:
+      mysql:
+        condition: service_healthy
+        required: ${TYDAL_INFRA_REQUIRED:-true}   # false in a shared installation
+    restart: unless-stopped
+
+  # Its emails (sign-in links, invitations) and its events to TYDAL.
+  tydir_queue:
+    image: ${TYDIR_IMAGE:-tydir:latest}
+    container_name: ${TYDAL_STACK:-tydal}_tydir_queue
+    env_file: ${TYDIR_ENV_FILE:-./tydir.env}
+    environment:
+      TYDIR_ROLE: worker
+    command: gosu application php artisan queue:work --sleep=3 --tries=3 --max-time=3600
+    depends_on: [tydir]
+    restart: unless-stopped
+
+  tydir_scheduler:
+    image: ${TYDIR_IMAGE:-tydir:latest}
+    container_name: ${TYDAL_STACK:-tydal}_tydir_scheduler
+    env_file: ${TYDIR_ENV_FILE:-./tydir.env}
+    environment:
+      TYDIR_ROLE: worker
+    command: gosu application php artisan schedule:work
+    depends_on: [tydir]
+    restart: unless-stopped

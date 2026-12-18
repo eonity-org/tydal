@@ -11,19 +11,18 @@ class TokenManagementTest extends TestCase
 {
     use RefreshDatabase;
 
-    // ── Login token rotation ──────────────────────────────────────────────
+    // ── Session token rotation ────────────────────────────────────────────
 
-    public function test_login_rotates_session_tokens_but_preserves_api_keys(): void
+    public function test_a_new_session_rotates_session_tokens_but_preserves_api_keys(): void
     {
-        $user = User::factory()->create(['password' => bcrypt('password123')]);
+        // People sign in through TYDIR: the entry's one-time code opens the session.
+        $user = User::factory()->create();
 
         $oldSession = $user->createToken('auth-token', ['*'], now()->addHour());
         $apiKey = $user->createToken('claude-desktop', ['read', 'ask']);
+        \Illuminate\Support\Facades\Cache::put('tydir:enter:'.hash('sha256', 'one-time'), ['user' => $user->id, 'organization' => null], 60);
 
-        $this->postJson('/api/v1/login', [
-            'email' => $user->email,
-            'password' => 'password123',
-        ])->assertStatus(200);
+        $this->postJson('/api/v1/auth/enter', ['code' => 'one-time'])->assertStatus(200);
 
         // Old session token rotated away; exactly one fresh one remains.
         $this->assertDatabaseMissing('personal_access_tokens', [

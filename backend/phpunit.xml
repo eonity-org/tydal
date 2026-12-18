@@ -25,6 +25,9 @@
              An installation on shared infrastructure (#23) gets its own via
              TYDAL_TEST_DB_DATABASE (tests/bootstrap.php, set by test.sh). -->
         <env name="DB_DATABASE" value="tydal_test"/>
+        <!-- TYDIR off in tests unless a test turns it on: a developer's .env must not change what they check. -->
+        <env name="TYDIR_URL" value=""/>
+        <env name="TYDIR_INTERNAL_URL" value=""/>
         <!-- Tests that reach a live Elasticsearch create/delete indices: the
              prefix keeps them away from a dev installation's real (unprefixed
              or differently prefixed) indices on the same cluster.

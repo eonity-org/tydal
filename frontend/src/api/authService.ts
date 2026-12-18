@@ -5,7 +5,7 @@
  * Adapted for Tydal Backend API
  */
 
-import { createTydalClient, TydalApiError } from '@tydal/client'
+import { createTydalClient } from '@tydal/client'
 import type { OrgRole } from '../constants/roles'
 import { API_BASE_URL } from '../constants/api'
 
@@ -93,29 +93,16 @@ class AuthService {
   /**
    * Login with email and password
    */
-  async login(email: string, password: string): Promise<LoginResponse> {
-    try {
-      // raw body; the SDK throws on bad credentials — we surface the body so the
-      // UI keeps its "returns LoginResponse with an error field" contract.
-      const data = await this.client.auth.login<LoginResponse>(email, password)
-
-      // Tydal backend uses 'token' field instead of 'access_token'
-      if (data.data?.token) {
-        this.setToken(data.data.token)
-        if (data.data?.expires_in) {
-          this.setTokenExpiry(Date.now() + data.data.expires_in * 1000)
-        }
-      }
-
-      return data
-    } catch (error) {
-      if (error instanceof TydalApiError) {
-        return (error.body ?? { error: error.message }) as LoginResponse
-      }
-      return {
-        error: error instanceof Error ? error.message : 'Network error occurred',
-      } as LoginResponse
-    }
+  /**
+   * Signed in through TYDIR, the Eonity account directory: TYDAL's /enter
+   * checked TYDIR's entry token and sent the browser here with a one-time
+   * code (60 s), traded for TYDAL's own session token.
+   */
+  async enterWithCode(code: string): Promise<void> {
+    const data = await this.client.http.post<{ token?: string; expires_in?: number }>('/auth/enter', { body: { code } })
+    if (!data?.token) throw new Error('This sign-in has expired. Open TYDAL again from your Eonity account.')
+    this.setToken(data.token)
+    if (data.expires_in) this.setTokenExpiry(Date.now() + data.expires_in * 1000)
   }
 
   /**

@@ -21,7 +21,7 @@ import {
   ListItemText,
   Divider,
 } from '@mui/material'
-import { AdminPanelSettings, AutoAwesome, Search, FolderOpen, Check, Dashboard, Groups, NotificationsOutlined, ShoppingBasket, WorkspacesOutlined, MoreVert, HexagonOutlined, ContentCopy, OpenInNew } from '@mui/icons-material'
+import { AdminPanelSettings, AutoAwesome, Search, FolderOpen, Check, Dashboard, Groups, NotificationsOutlined, ShoppingBasket, WorkspacesOutlined, MoreVert, HexagonOutlined, ContentCopy, OpenInNew, Person } from '@mui/icons-material'
 import { useNotifications } from '../../hooks/useNotifications'
 import { icons } from '../ui/iconMap'
 import authService from '../../api/authService'
@@ -34,6 +34,7 @@ import type { Organization, User } from '../../api/authService'
 import { useColorTheme, useSurfaces, type ColorThemeName, type SurfaceScheme, type TransparencyBackdrop, THEME_LABELS, SURFACE_LABELS, SURFACE_SCHEMES, TRANSPARENCY_LABELS, TRANSPARENCY_BACKDROPS, themes } from '../../contexts/ThemeContext'
 import { useBasket } from '../../contexts/BasketContext'
 import { canManageOrg, isPlatformAdmin, roleLabel } from '../../constants/roles'
+import { TYDIR_URL, tydirHref } from '../../constants/tydir'
 import { invalidatePermissions } from '../../hooks/usePermissions'
 
 export interface HeaderProps {
@@ -732,6 +733,12 @@ function Header(props: HeaderProps) {
               <MenuItem onClick={() => { handleMenuClose(); navigate('/admin') }}>
                 <ListItemIcon><AdminPanelSettings sx={{ fontSize: '1.1rem' }} /></ListItemIcon>
                 <ListItemText primary="Platform administration" />
+              </MenuItem>
+            )}
+            {TYDIR_URL && (
+              <MenuItem component="a" href={tydirHref('/account')} onClick={handleMenuClose}>
+                <ListItemIcon><Person sx={{ fontSize: '1.1rem' }} /></ListItemIcon>
+                <ListItemText primary="Your Eonity account" />
               </MenuItem>
             )}
 

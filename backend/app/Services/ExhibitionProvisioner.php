@@ -17,7 +17,6 @@ use App\Services\Interfaces\CollectionServiceInterface;
 use App\Services\Interfaces\VaultServiceInterface;
 use Database\Seeders\PhotoSchemeSeeder;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use RuntimeException;
 
@@ -44,9 +43,6 @@ class ExhibitionProvisioner
     /** The Photos collection's language when none is chosen (the column's default). */
     public const DEFAULT_LANGUAGE = 'en';
 
-    /** Same floor as account registration (AuthController). */
-    public const MIN_PASSWORD_LENGTH = 8;
-
     /** An ISO 639 code, optionally with a region/script subtag: en, es, pt-BR, zh-Hant. */
     public static function isLanguage(string $code): bool
     {
@@ -57,6 +53,7 @@ class ExhibitionProvisioner
         private CollectionServiceInterface $collections,
         private VaultServiceInterface $vaults,
         private ElasticsearchService $elasticsearch,
+        private \App\Support\Tydir\TydirApi $tydir,
     ) {}
 
     /**
@@ -173,56 +170,33 @@ class ExhibitionProvisioner
     }
 
     /**
-     * Give someone access to the organization's exhibitions: create the TYDAL
-     * user or reuse an existing one, and make them a member with at least
-     * `$role`. A new account gets `$password` when given, else a generated
-     * one (returned once as `password`). An existing account's password is
-     * never touched. An existing higher role is never lowered, and ownership
-     * is never granted here.
+     * Give someone access to the organization's exhibitions: TYDIR invites
+     * them to the organization with `$role`, on behalf of its owner (TYDAL
+     * has no accounts of its own: docs/architecture/TYDIR.md). They make
+     * their Eonity account from TYDIR's email, and sign into FullFrame's
+     * studio with it. Someone already a member keeps their role; change it in
+     * TYDIR. Ownership is never handed out here.
      *
-     * @return array{user: User, created: bool, password: string|null, role: string}
+     * @return array{email: string, role: string, invited: bool}
      */
-    public function curator(Organization $organization, string $email, ?string $name, string $role, ?string $password = null): array
+    public function curator(Organization $organization, string $email, string $role): array
     {
-        $order = self::CURATOR_ROLES; // lowest to highest
-        if (! in_array($role, $order, true)) {
+        if (! in_array($role, self::CURATOR_ROLES, true)) {
             throw new RuntimeException('The curator role must be viewer, editor or admin.');
         }
         if (! filter_var($email, FILTER_VALIDATE_EMAIL)) {
             throw new RuntimeException("{$email} is not an email address.");
         }
-        if ($password !== null && strlen($password) < self::MIN_PASSWORD_LENGTH) {
-            throw new RuntimeException('The curator password must be at least '.self::MIN_PASSWORD_LENGTH.' characters.');
+
+        $member = $organization->users()->whereRaw('LOWER(users.email) = ?', [Str::lower($email)])->first();
+        if ($member) {
+            return ['email' => $member->email, 'role' => (string) $member->getRelationValue('pivot')->role, 'invited' => false];
         }
 
-        return DB::transaction(function () use ($organization, $email, $name, $role, $order, $password): array {
-            $generated = null;
-            $user = User::where('email', $email)->first();
-            $created = $user === null;
-            if ($created) {
-                $generated = $password === null ? Str::password(16, symbols: false) : null;
-                $user = User::create([
-                    'name' => $name ?: Str::before($email, '@'),
-                    'email' => $email,
-                    'password' => Hash::make($password ?? $generated),
-                    'is_active' => true,
-                    'is_superadmin' => false,
-                    'last_organization_id' => $organization->id,
-                ]);
-            }
+        $sent = $this->tydir->invite($organization->id, Str::lower($email), $role, $this->owner($organization)->id,
+            'You are invited to curate photo exhibitions with FullFrame.');
 
-            $current = $organization->users()->where('users.id', $user->id)->first()?->getRelationValue('pivot')?->role;
-            if ($current === null) {
-                $organization->users()->attach($user->id, ['role' => $role]);
-            } elseif ($current !== OrganizationRole::OWNER->value
-                && array_search($current, $order, true) < array_search($role, $order, true)) {
-                $organization->users()->updateExistingPivot($user->id, ['role' => $role]);
-            } else {
-                $role = $current; // already at least this — left as it is
-            }
-
-            return ['user' => $user, 'created' => $created, 'password' => $generated, 'role' => $role];
-        });
+        return ['email' => $sent['email'], 'role' => $sent['role'], 'invited' => true];
     }
 
     /** By slug or UUID. */
