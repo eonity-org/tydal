@@ -702,6 +702,14 @@ if [ "$INFRA_MODE" = "shared" ]; then
   fi
 fi
 
+# --- TYDIR, the Eonity account directory: TYDAL's only way in ---
+# tydir.env (its keys made once, kept), and TYDAL pointed at it
+# (docs/architecture/TYDIR.md). start.sh makes its database; first_install.sh
+# moves the seeded people into it.
+echo
+"$SCRIPT_DIR/tydir.sh" configure \
+  || echo "⚠️  TYDIR isn't configured — fix the cause above, then re-run tools/deploy/tydir.sh configure" >&2
+
 # --- next-step hint (per application tier) ---
 # install.sh prints its own summary at the very end (TYDAL_FROM_INSTALL=1), so
 # this hint would only scroll away under the dependency output there.

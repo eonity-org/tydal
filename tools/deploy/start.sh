@@ -82,7 +82,18 @@ fi
 # A shared installation on the host tier has no Compose services of its own.
 if [ "$TYDAL_INFRA_MODE" != "shared" ] || \
    [ -n "$(docker compose -f "$COMPOSE" config --services 2>/dev/null)" ]; then
-  docker compose -f "$COMPOSE" up -d --remove-orphans
+  stack_compose_files "$ROOT"
+  docker compose "${COMPOSE_ARGS[@]}" up -d --remove-orphans
+fi
+
+# TYDIR, the Eonity account directory: people sign in to TYDAL through it
+# (docs/architecture/TYDIR.md). Its database, made once (idempotent); TYDIR's
+# container retries until it exists.
+if [ -f "$ROOT/tydir.env" ]; then
+  "$SCRIPT_DIR/tydir.sh" provision
+  echo "TYDIR: $(stack_env_get TYDIR_URL "$ROOT/backend/.env") — sign in there, then Open TYDAL."
+else
+  echo "⚠ TYDIR isn't configured: nobody can sign in to TYDAL. Run tools/deploy/tydir.sh configure (configure.sh does it)." >&2
 fi
 
 # In the `docker` topology the app + queue run in containers, so running artisan

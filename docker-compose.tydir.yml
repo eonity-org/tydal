@@ -28,6 +28,9 @@ services:
     env_file: ${TYDIR_ENV_FILE:-./tydir.env}
     environment:
       TYDIR_ROLE: worker
+    # No web server here: the image's health check (GET /up) is the web container's.
+    healthcheck:
+      disable: true
     command: gosu application php artisan queue:work --sleep=3 --tries=3 --max-time=3600
     depends_on: [tydir]
     restart: unless-stopped
@@ -38,6 +41,9 @@ services:
     env_file: ${TYDIR_ENV_FILE:-./tydir.env}
     environment:
       TYDIR_ROLE: worker
+    # No web server here: the image's health check (GET /up) is the web container's.
+    healthcheck:
+      disable: true
     command: gosu application php artisan schedule:work
     depends_on: [tydir]
     restart: unless-stopped

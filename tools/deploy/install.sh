@@ -203,17 +203,20 @@ recreate_containers() {
   if docker info >/dev/null 2>&1; then
     if [ "$FRESH" = true ]; then
       echo "Recreating containers + WIPING data volumes (docker compose down -v && up -d)…"
-      docker compose -f "$COMPOSE" down -v --remove-orphans
+      stack_compose_files "$ROOT"
+      docker compose "${COMPOSE_ARGS[@]}" down -v --remove-orphans
     else
       echo "Recreating containers (docker compose down --remove-orphans && up -d)…"
-      docker compose -f "$COMPOSE" down --remove-orphans
+      stack_compose_files "$ROOT"
+      docker compose "${COMPOSE_ARGS[@]}" down --remove-orphans
     fi
     # A shared installation on the host tier has no Compose services of its own
     # (its backing services run in the infrastructure stack): nothing to start.
     if [ "$TYDAL_INFRA_MODE" != "shared" ] || \
        [ -n "$(docker compose -f "$COMPOSE" config --services 2>/dev/null)" ]; then
-      docker compose -f "$COMPOSE" up -d --remove-orphans
+      docker compose "${COMPOSE_ARGS[@]}" up -d --remove-orphans
     fi
+    [ -f "$ROOT/tydir.env" ] && "$SCRIPT_DIR/tydir.sh" provision
 
     # --- pull Ollama models for the ollama-docker tier ------------------------
     # A fresh install (the ollama_data volume was wiped, or this is a clean clone)

@@ -249,6 +249,15 @@ fi
 SEED_LOG="$(mktemp -t tydal-seed.XXXXXX)"
 artisan db:seed --class=MinimalSeeder | tee "$SEED_LOG"
 
+# TYDIR, the Eonity account directory: the seeded superadmin and organization
+# move into it (same ids and password), and people sign in there
+# (docs/architecture/TYDIR.md).
+if [ -f "$ROOT/tydir.env" ]; then
+  "$SCRIPT_DIR/tydir.sh" seed
+else
+  echo "⚠️  TYDIR isn't configured, so nobody can sign in yet: tools/deploy/tydir.sh configure, start.sh, then tools/deploy/tydir.sh seed" >&2
+fi
+
 # No standalone search:setup-indices here: MinimalSeeder/CollectionSchemaSeeder
 # provision each starter collection's own ES index the moment it's created
 # (CollectionService::createCollection does the same for collections made
@@ -264,5 +273,9 @@ echo
 echo "====================================="
 echo "Seeded superadmin login:"
 grep -E "Email:|Password:" "$SEED_LOG" || true
+if [ -f "$ROOT/tydir.env" ]; then
+  echo "Sign in at TYDIR, the Eonity account directory: $(stack_env_get TYDIR_URL "$ROOT/backend/.env")"
+  echo "(then Open TYDAL on the organization)"
+fi
 echo "====================================="
 rm -f "$SEED_LOG"

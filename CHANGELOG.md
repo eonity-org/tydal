@@ -20,6 +20,7 @@ All notable changes to TYDAL are documented here. The format follows
 - `php artisan tydir:export`: this install's people, organizations and
   memberships, with their ids and password hashes, for TYDIR's `tydal:import`.
 - `docker-compose.tydir.yml`: TYDIR beside TYDAL, on the same MySQL.
+- The install scripts set TYDIR up with TYDAL (`tools/deploy/tydir.sh`): `install.sh`/`configure.sh` write `tydir.env` and point TYDAL at it, `start.sh` starts it and makes its database, `first_install.sh` moves the seeded superadmin and organization into it.
 
 ### Removed
 

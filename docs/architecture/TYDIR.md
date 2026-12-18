@@ -15,41 +15,42 @@ TYDIR's own guides: `docs/products.md` (the entry token, the events, the service
 
 TYDAL has no read-only mode yet, so a paused product closes the organization here. It doesn't keep paused memberships either: a paused member leaves, and their role comes back with their next entry once resumed.
 
-## Connecting an install
+## Installing TYDAL with TYDIR
 
-1. **Run TYDIR** beside TYDAL. Build its image (`docker build -t tydir .` in TYDIR's repository) and give it a database on this stack's MySQL:
+The install scripts set TYDIR up with TYDAL, through `tools/deploy/tydir.sh`:
 
-   ```sh
-   docker compose exec mysql mysql -uroot -psecret -e "CREATE DATABASE tydir CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; CREATE USER 'tydir'@'%' IDENTIFIED BY '<a password>'; GRANT ALL ON tydir.* TO 'tydir'@'%';"
-   ```
+| Script | What it does for TYDIR |
+|---|---|
+| `install.sh`, `configure.sh` | `tydir.sh configure`: builds the TYDIR image when there is none (from a TYDIR checkout: `TYDIR_SRC`, default `../../TYDIR/tydir`; or `TYDIR_IMAGE`, default `tydir:latest`), writes `tydir.env` (its keys made once and kept; never committed) and points `backend/.env` and `frontend/.env` at it |
+| `start.sh` | starts TYDIR's three containers with TYDAL's (`docker-compose.tydir.yml`) and makes its database on this stack's MySQL (`tydir.sh provision`) |
+| `first_install.sh` | after seeding TYDAL's superadmin and organization, `tydir.sh seed` moves them into TYDIR with the same ids and password, and gives TYDAL its service credential. Sign in at TYDIR's address, then **Open TYDAL** |
 
-   Write `tydir.env` from TYDIR's `backend/.env.example`. Set `DB_HOST=mysql`, the database and password above, `TYDIR_URL` (where people reach TYDIR), `TYDIR_TYDAL_ENTER_URL=https://<tydal>/enter` and `TYDIR_TYDAL_EVENTS_URL=http://app/api/v1/tydir/events`. Then:
+TYDIR answers at `http://localhost:<TYDAL's port + 50>` (`TYDAL_TYDIR_PORT`), or at `TYDIR_PUBLIC_URL` (root `.env`) for an install people reach elsewhere. Root `.env` settings: `TYDIR_IMAGE`, `TYDIR_SRC`, `TYDIR_PUBLIC_URL`, `TYDAL_TYDIR_PORT`.
 
-   ```sh
-   docker compose -f docker-compose.yml -f docker-compose.tydir.yml up -d
-   docker compose -f docker-compose.yml -f docker-compose.tydir.yml exec tydir php artisan tydir:entry-key --show   # into tydir.env, then up -d again
-   ```
+## Moving an install that already has people
 
-2. **Move the people and organizations** TYDAL already has, keeping their ids and passwords:
+`first_install.sh` starts from nothing. An install with people and organizations keeps them: after `install.sh` and `start.sh`, move them into TYDIR with their ids and passwords:
 
-   ```sh
-   docker compose exec app php artisan tydir:export /tmp/tydal-people.json
-   docker compose cp app:/tmp/tydal-people.json ./tydal-people.json
-   docker compose -f docker-compose.yml -f docker-compose.tydir.yml cp ./tydal-people.json tydir:/tmp/tydal-people.json
-   docker compose -f docker-compose.yml -f docker-compose.tydir.yml exec tydir php artisan tydal:import /tmp/tydal-people.json --dry-run
-   docker compose -f docker-compose.yml -f docker-compose.tydir.yml exec tydir php artisan tydal:import /tmp/tydal-people.json
-   ```
+```sh
+docker compose exec app php artisan tydir:export /tmp/tydal-people.json
+docker compose cp app:/tmp/tydal-people.json ./tydal-people.json
+docker compose -f docker-compose.yml -f docker-compose.tydir.yml cp ./tydal-people.json tydir:/tmp/tydal-people.json
+docker compose -f docker-compose.yml -f docker-compose.tydir.yml exec tydir php artisan tydal:import /tmp/tydal-people.json --keep-reserved --dry-run
+docker compose -f docker-compose.yml -f docker-compose.tydir.yml exec tydir php artisan tydal:import /tmp/tydal-people.json --keep-reserved
+docker compose -f docker-compose.yml -f docker-compose.tydir.yml exec tydir php artisan tydir:service-client tydal   # into backend/.env as TYDIR_SERVICE_CREDENTIAL
+```
 
-   The file holds password hashes: delete every copy afterwards. Each imported organization uses TYDAL in TYDIR. The import can run again; conflicts are listed, not merged.
+The file holds password hashes: delete every copy afterwards. Each imported organization uses TYDAL in TYDIR. The import can run again; conflicts are listed, not merged. `--keep-reserved` keeps addresses TYDIR reserves for Eonity's own hosts (such as `tydal`); leave it out on the SaaS.
 
-3. **Point TYDAL at TYDIR** in `backend/.env`:
+## Settings
 
-   | Setting | What |
-   |---|---|
-   | `TYDIR_URL` | TYDIR's public address (the tokens' issuer) |
-   | `TYDIR_INTERNAL_URL` | Where this server reaches TYDIR, when not at the public address (`http://tydir` with the compose file above) |
-   | `TYDAL_FRONTEND_URL` | TYDAL's screens, where an entry lands |
+TYDAL's `backend/.env` (`tydir.sh configure` writes the first three):
 
-   | `TYDIR_SERVICE_CREDENTIAL` | TYDAL's credential for TYDIR's service API (`php artisan tydir:service-client tydal` in TYDIR), used to invite curators (`exhibitions:create --curator`) |
+| Setting | What |
+|---|---|
+| `TYDIR_URL` | TYDIR's public address (the tokens' issuer) |
+| `TYDIR_INTERNAL_URL` | Where this server reaches TYDIR, when not at the public address (its container, inside Docker) |
+| `TYDAL_FRONTEND_URL` | TYDAL's screens, where an entry lands |
+| `TYDIR_SERVICE_CREDENTIAL` | TYDAL's credential for TYDIR's service API (`php artisan tydir:service-client tydal` in TYDIR), used to invite curators (`exhibitions:create --curator`) |
 
-   And in the screens' environment, `VITE_TYDIR_URL` = TYDIR's public address: the sign-in page's **Sign in with your Eonity account**, and the links to TYDIR's Members, Platform Administration and **Your Eonity account**.
+And in the screens' environment, `VITE_TYDIR_URL` = TYDIR's public address: the sign-in page's **Sign in with your Eonity account**, and the links to TYDIR's Members, Platform Administration and **Your Eonity account**. When TYDAL's screens are on another address than its API (as in development), TYDIR's `TYDIR_FORM_TARGETS` lists them, so the browser may follow the entry there (`tydir.sh configure` sets it).

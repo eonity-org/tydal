@@ -63,6 +63,17 @@ stack_load() {
 }
 
 stack_container() { printf '%s_%s\n' "$TYDAL_STACK" "$1"; }
+
+# stack_compose_files ROOT : sets COMPOSE_ARGS to the compose files of this
+# checkout: docker-compose.yml, plus docker-compose.tydir.yml once TYDIR is
+# configured (tydir.env, tools/deploy/tydir.sh). Every `up`/`down` must name
+# both, or --remove-orphans takes TYDIR's containers for orphans.
+stack_compose_files() {
+  COMPOSE_ARGS=(-f "$1/docker-compose.yml")
+  if [ -f "$1/tydir.env" ] && [ -f "$1/docker-compose.tydir.yml" ]; then
+    COMPOSE_ARGS+=(-f "$1/docker-compose.tydir.yml")
+  fi
+}
 infra_container() { printf '%s_%s\n' "$TYDAL_INFRA_STACK" "$1"; }
 
 infra_mysql_root() {
