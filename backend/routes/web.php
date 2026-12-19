@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\API\TydirController;
 use App\Http\Controllers\API\VaultNamespaceController;
 use App\Http\Controllers\API\VaultPublicController;
 use Illuminate\Support\Facades\Route;
@@ -122,6 +123,6 @@ Route::prefix('v/{orgSlug}/{vaultSlug}')
 // TYDIR's entry token, posted by the browser from the person's Eonity account
 // (config/tydir.php; 404 unless TYDIR_URL is set). Exempt from CSRF: the
 // signed, single-use token is the proof.
-Route::post('/enter', [\App\Http\Controllers\API\TydirController::class, 'enter'])
+Route::post('/enter', [TydirController::class, 'enter'])
     ->middleware('throttle:30,1,tydir.enter')
     ->name('tydir.enter');

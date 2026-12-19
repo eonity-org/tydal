@@ -9,6 +9,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 /**
@@ -74,7 +75,7 @@ class TydirEntryTest extends TestCase
         return $q['code'];
     }
 
-    private function event(array $event, ?int $t = null, ?string $kid = null): \Illuminate\Testing\TestResponse
+    private function event(array $event, ?int $t = null, ?string $kid = null): TestResponse
     {
         $event += ['id' => (string) Str::uuid(), 'occurred_at' => now()->toIso8601String(), 'organization' => null, 'person' => null, 'data' => []];
         $body = json_encode($event);

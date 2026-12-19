@@ -75,23 +75,3 @@ export function hasOrgRoleAtLeast(user: User | null | undefined, minimum: OrgRol
 export function canManageOrg(user?: User | null): boolean {
   return hasOrgRoleAtLeast(user, 'admin')
 }
-
-/**
- * Which roles this actor may hand out, strongest first.
- *
- * Mirrors `role_hierarchy` in config/permissions.php: nobody assigns above
- * their own rank, except that an owner may appoint another owner — without
- * that, ownership could never be transferred.
- */
-export function assignableRoles(user?: User | null): readonly OrgRole[] {
-  if (isPlatformAdmin(user)) return ORG_ROLE_VALUES
-
-  switch (user?.current_organization_role) {
-    case 'owner':
-      return ['owner', 'admin', 'editor', 'viewer']
-    case 'admin':
-      return ['editor', 'viewer']
-    default:
-      return []
-  }
-}

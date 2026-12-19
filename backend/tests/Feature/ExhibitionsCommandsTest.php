@@ -15,6 +15,7 @@ use App\Services\ElasticsearchService;
 use App\Services\ExhibitionProvisioner;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Mockery;
@@ -171,7 +172,7 @@ class ExhibitionsCommandsTest extends TestCase
     public function test_a_new_curator_is_invited_through_tydir_by_the_owner(): void
     {
         config(['tydir.url' => 'https://account.example.org', 'tydir.internal_url' => '', 'tydir.service_credential' => 'tydsvc_test.secret']);
-        \Illuminate\Support\Facades\Http::fake(['account.example.org/*' => \Illuminate\Support\Facades\Http::response(
+        Http::fake(['account.example.org/*' => Http::response(
             ['success' => true, 'data' => ['invitation' => ['email' => 'curator@example.org', 'role' => 'editor']]], 201)]);
         $this->artisan('exhibitions:setup', ['--org' => 'lucila', '--no-interaction' => true])->assertSuccessful();
 
@@ -179,7 +180,7 @@ class ExhibitionsCommandsTest extends TestCase
             ->expectsOutputToContain('invited through TYDIR as editor')
             ->assertSuccessful();
 
-        \Illuminate\Support\Facades\Http::assertSent(fn ($r) => $r->url() === "https://account.example.org/api/v1/service/organizations/{$this->org->id}/invitations"
+        Http::assertSent(fn ($r) => $r->url() === "https://account.example.org/api/v1/service/organizations/{$this->org->id}/invitations"
             && $r->hasHeader('Authorization', 'Bearer tydsvc_test.secret')
             && $r['email'] === 'curator@example.org' && $r['role'] === 'editor' && $r['invited_by'] === $this->owner->id);
         $this->assertNull(User::where('email', 'curator@example.org')->first(), 'No TYDAL account: TYDIR makes it');
@@ -187,7 +188,7 @@ class ExhibitionsCommandsTest extends TestCase
 
     public function test_an_existing_member_keeps_their_role(): void
     {
-        \Illuminate\Support\Facades\Http::fake();
+        Http::fake();
         $this->artisan('exhibitions:setup', ['--org' => 'lucila', '--no-interaction' => true])->assertSuccessful();
         $admin = User::factory()->create(['email' => 'boss@example.org']);
         $this->org->users()->attach($admin->id, ['role' => 'admin']);
@@ -197,7 +198,7 @@ class ExhibitionsCommandsTest extends TestCase
             ->assertSuccessful();
 
         $this->assertSame('admin', $this->org->users()->where('users.id', $admin->id)->first()->pivot->role);
-        \Illuminate\Support\Facades\Http::assertNothingSent();
+        Http::assertNothingSent();
     }
 
     public function test_without_tydir_the_exhibition_is_made_and_the_curator_left_to_invite(): void

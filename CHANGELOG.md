@@ -20,6 +20,7 @@ All notable changes to TYDAL are documented here. The format follows
 - `php artisan tydir:export`: this install's people, organizations and
   memberships, with their ids and password hashes, for TYDIR's `tydal:import`.
 - `docker-compose.tydir.yml`: TYDIR beside TYDAL, on the same MySQL.
+- Removed the last of TYDAL's own people and organization management, which nothing used any more: `OrganizationService::create/update/deleteOrganization`, the organization policy's create/update/delete checks, the role-assignment rules (`role_hierarchy`, `default_role`, `role_limits`, `OrganizationRole::canAssign/assignableRoles/default/limit`) and the permissions that only those checked (`platform.users.manage`, `platform.organizations.create/suspend/delete`, `users.*`, `organizations.update/delete` for admins). In the screens, `assignableRoles()` and the `AdminUser` types.
 - The install scripts set TYDIR up with TYDAL (`tools/deploy/tydir.sh`): `install.sh`/`configure.sh` write `tydir.env` and point TYDAL at it, `start.sh` starts it and makes its database, `first_install.sh` moves the seeded superadmin and organization into it.
 
 ### Removed

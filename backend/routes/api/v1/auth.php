@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\API\AuthController;
+use App\Http\Controllers\API\TydirController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -17,12 +18,12 @@ use Illuminate\Support\Facades\Route;
 // (routes/web.php); TYDAL has no passwords of its own to check.
 
 // TYDAL's screens trade TYDIR's one-time entry code for a session (TydirController).
-Route::post('/auth/enter', [\App\Http\Controllers\API\TydirController::class, 'exchange'])
+Route::post('/auth/enter', [TydirController::class, 'exchange'])
     ->middleware('throttle:20,1,auth.enter')
     ->name('auth.enter');
 
 // TYDIR's signed events (TYDIR's docs/products.md): keep people, organizations and roles current.
-Route::post('/tydir/events', [\App\Http\Controllers\API\TydirController::class, 'events'])
+Route::post('/tydir/events', [TydirController::class, 'events'])
     ->middleware('throttle:600,1,tydir.events')
     ->name('tydir.events');
 

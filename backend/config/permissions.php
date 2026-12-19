@@ -19,7 +19,8 @@ return [
     |   - owner / admin / editor / viewer are ORGANIZATION roles, held via the
     |     `organization_user` pivot and named by App\Enums\OrganizationRole.
     |
-    | `level` orders the roles; `role_hierarchy` says who may assign whom.
+    | `level` orders the roles. Who belongs to an organization, at which role,
+    | and who may change that, is TYDIR's business (docs/architecture/TYDIR.md).
     | A `*` suffix is a prefix wildcard: `resources.*` grants `resources.update`.
     |
     */
@@ -33,11 +34,7 @@ return [
             'permissions' => [
                 // Platform-level operations
                 'platform.*',
-                'platform.organizations.create',
-                'platform.organizations.suspend',
-                'platform.organizations.delete',
                 'platform.organizations.view-all',
-                'platform.users.manage',
                 'platform.billing.manage',
                 'platform.settings.*',
                 'platform.analytics.*',
@@ -45,7 +42,6 @@ return [
 
                 // All organization-level permissions (bypass org restrictions)
                 'organizations.*',
-                'users.*',
                 'workspaces.*',
                 'collections.*',
                 'resources.*',
@@ -60,15 +56,9 @@ return [
             'description' => 'Full control over the organization',
             'level' => 100,
             'permissions' => [
-                // Organization management
+                // The organization (people, roles and the organization itself
+                // are managed in TYDIR)
                 'organizations.*',
-                'organizations.delete',
-
-                // User management
-                'users.*',
-                'users.invite',
-                'users.remove',
-                'users.update-role',
 
                 // Full workspace, collection, resource control
                 'workspaces.*',
@@ -87,15 +77,9 @@ return [
             'description' => 'Administrative access to all resources',
             'level' => 75,
             'permissions' => [
-                // Most organization management (cannot delete org)
+                // The organization (people, roles and the organization itself
+                // are managed in TYDIR)
                 'organizations.view',
-                'organizations.update',
-
-                // User management (cannot remove owner)
-                'users.view',
-                'users.invite',
-                'users.remove',
-                'users.update-role',
 
                 // Full workspace, collection, resource control
                 'workspaces.*',
@@ -172,62 +156,5 @@ return [
                 'tags.view',
             ],
         ],
-    ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | Who may assign whom
-    |--------------------------------------------------------------------------
-    |
-    | Enforced by OrganizationRole::canAssign() and by the membership endpoints
-    | in OrganizationController. Nobody can hand out their own rank or higher,
-    | so an admin cannot mint an owner and an editor cannot promote anyone.
-    |
-    */
-
-    'role_hierarchy' => [
-        'superadmin' => ['owner', 'admin', 'editor', 'viewer'],
-        // An owner may appoint another owner. Without that, and with the
-        // "you cannot demote the last owner" guard, ownership could never be
-        // handed over at all except by a platform admin — a deadlock.
-        'owner' => ['owner', 'admin', 'editor', 'viewer'],
-        'admin' => ['editor', 'viewer'],
-        'editor' => [],
-        'viewer' => [],
-    ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | Default role on joining an organization
-    |--------------------------------------------------------------------------
-    |
-    | Read by OrganizationRole::default(); also the DB default on the
-    | `organization_user.role` column.
-    |
-    */
-
-    'default_role' => 'viewer',
-
-    /*
-    |--------------------------------------------------------------------------
-    | Per-role caps within one organization (null = unlimited)
-    |--------------------------------------------------------------------------
-    |
-    | Read by OrganizationRole::limit() and enforced on the membership
-    | endpoints.
-    |
-    | Owners are deliberately uncapped. Capping them at one, as this file
-    | originally did, means an organization can never survive losing its owner
-    | and can never transfer ownership; a second owner is the ordinary remedy.
-    | What still cannot happen is reaching ZERO owners — the membership
-    | endpoints refuse to demote or remove the last one.
-    |
-    */
-
-    'role_limits' => [
-        'owner' => null,
-        'admin' => null,
-        'editor' => null,
-        'viewer' => null,
     ],
 ];

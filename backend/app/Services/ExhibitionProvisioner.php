@@ -15,6 +15,7 @@ use App\Models\VaultKey;
 use App\Models\Workspace;
 use App\Services\Interfaces\CollectionServiceInterface;
 use App\Services\Interfaces\VaultServiceInterface;
+use App\Support\Tydir\TydirApi;
 use Database\Seeders\PhotoSchemeSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -53,7 +54,7 @@ class ExhibitionProvisioner
         private CollectionServiceInterface $collections,
         private VaultServiceInterface $vaults,
         private ElasticsearchService $elasticsearch,
-        private \App\Support\Tydir\TydirApi $tydir,
+        private TydirApi $tydir,
     ) {}
 
     /**

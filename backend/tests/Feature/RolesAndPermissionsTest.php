@@ -272,17 +272,5 @@ class RolesAndPermissionsTest extends TestCase
         $this->assertTrue(OrganizationRole::OWNER->atLeast(OrganizationRole::ADMIN));
         $this->assertFalse(OrganizationRole::EDITOR->atLeast(OrganizationRole::ADMIN));
 
-        $this->assertTrue(OrganizationRole::OWNER->canAssign(OrganizationRole::ADMIN));
-        $this->assertTrue(OrganizationRole::OWNER->canAssign(OrganizationRole::OWNER));
-        $this->assertFalse(OrganizationRole::ADMIN->canAssign(OrganizationRole::OWNER));
-        $this->assertSame([], OrganizationRole::VIEWER->assignableRoles());
-
-        // Descending rank, so a picker lists the strongest first.
-        $this->assertSame(
-            [OrganizationRole::EDITOR, OrganizationRole::VIEWER],
-            OrganizationRole::ADMIN->assignableRoles(),
-        );
-
-        $this->assertNull(OrganizationRole::OWNER->limit());
     }
 }

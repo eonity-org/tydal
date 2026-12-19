@@ -2,6 +2,9 @@
 
 namespace App\Support;
 
+use App\Models\Organization;
+use App\Models\User;
+
 /**
  * Reading config/permissions.php — the one place that knows how a role's
  * permission list is looked up and how a wildcard matches.
@@ -62,7 +65,7 @@ final class Permissions
      * resolving organization-targeted checks from the current organization let
      * an admin of one organization manage another where they were only a viewer.
      */
-    public static function roleIn(\App\Models\User $user, \App\Models\Organization $organization): ?string
+    public static function roleIn(User $user, Organization $organization): ?string
     {
         if ($user->isSuperAdmin()) {
             return 'superadmin';
@@ -78,7 +81,7 @@ final class Permissions
     }
 
     /** May this person do $ability in this organization (by their role there)? */
-    public static function allowsIn(\App\Models\User $user, \App\Models\Organization $organization, string $ability): bool
+    public static function allowsIn(User $user, Organization $organization, string $ability): bool
     {
         return self::allows(self::forRole(self::roleIn($user, $organization)), $ability);
     }

@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Tests\TestCase;
 
 class TokenManagementTest extends TestCase
@@ -20,7 +21,7 @@ class TokenManagementTest extends TestCase
 
         $oldSession = $user->createToken('auth-token', ['*'], now()->addHour());
         $apiKey = $user->createToken('claude-desktop', ['read', 'ask']);
-        \Illuminate\Support\Facades\Cache::put('tydir:enter:'.hash('sha256', 'one-time'), ['user' => $user->id, 'organization' => null], 60);
+        Cache::put('tydir:enter:'.hash('sha256', 'one-time'), ['user' => $user->id, 'organization' => null], 60);
 
         $this->postJson('/api/v1/auth/enter', ['code' => 'one-time'])->assertStatus(200);
 

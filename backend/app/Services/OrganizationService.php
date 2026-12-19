@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Enums\OrganizationRole;
 use App\Models\Organization;
 use App\Models\User;
 use App\Models\Workspace;
@@ -10,8 +9,6 @@ use App\Repositories\Interfaces\OrganizationRepositoryInterface;
 use App\Services\Interfaces\OrganizationServiceInterface;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
-use RuntimeException;
 
 class OrganizationService implements OrganizationServiceInterface
 {
@@ -94,51 +91,6 @@ class OrganizationService implements OrganizationServiceInterface
             'is_default' => true,
             'is_system' => false,
         ]);
-    }
-
-    public function createOrganization(array $data, ?User $owner = null): Organization
-    {
-        $owner ??= Auth::user();
-        if (! $owner instanceof User) {
-            throw new RuntimeException('An organization needs an owner: pass one, or create it as a signed-in user.');
-        }
-
-        return DB::transaction(function () use ($data, $owner): Organization {
-            /** @var Organization $organization */
-            $organization = $this->organizationRepository->create($data);
-
-            // (This used to attach 'org-admin' AND pass an 'id' column that
-            // `organization_user` does not have — its primary key is the
-            // composite (organization_id, user_id) — so every call threw and
-            // POST /organizations was simply broken.)
-            $organization->users()->attach($owner->id, [
-                'role' => OrganizationRole::OWNER->value,
-            ]);
-
-            $this->createDefaultWorkspace($organization, $owner);
-
-            if ($owner->last_organization_id === null) {
-                $owner->forceFill(['last_organization_id' => $organization->id])->save();
-            }
-
-            return $organization;
-        });
-    }
-
-    /**
-     * Update an organization.
-     */
-    public function updateOrganization(string $id, array $data): ?Organization
-    {
-        return $this->organizationRepository->update($id, $data);
-    }
-
-    /**
-     * Delete an organization.
-     */
-    public function deleteOrganization(string $id): bool
-    {
-        return $this->organizationRepository->delete($id);
     }
 
     /**

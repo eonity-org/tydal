@@ -2,6 +2,7 @@
 
 namespace App\Support\Tydir;
 
+use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
 
@@ -35,7 +36,7 @@ class TydirApi
         return ['email' => (string) $response->json('data.invitation.email'), 'role' => (string) $response->json('data.invitation.role')];
     }
 
-    private function client(): \Illuminate\Http\Client\PendingRequest
+    private function client(): PendingRequest
     {
         $base = config('tydir.internal_url') ?: config('tydir.url');
         $credential = config('tydir.service_credential');

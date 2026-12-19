@@ -28,9 +28,7 @@ config/permissions.php
 ├── roles.{superadmin|owner|admin|editor|viewer}
 │   ├── level         numeric ordering (999 / 100 / 75 / 50 / 25)
 │   └── permissions   dotted strings; `resources.*` is a prefix wildcard
-├── role_hierarchy    who may assign whom
-├── default_role      role on joining an organization (viewer)
-└── role_limits       per-role caps within one organization
+└── (who belongs, at which role, and who may change it: TYDIR)
 ```
 
 `App\Support\Permissions` is the only place that knows how a role's list is
@@ -75,14 +73,10 @@ into a platform-administrator errand.
 
 ### Assignment rules
 
-`role_hierarchy` decides who may hand out what: nobody assigns above their own
-rank, **except** that an owner may appoint another owner. Without that exception,
-combined with the "you cannot demote the last owner" guard, ownership could never
-be transferred at all.
-
-Owners are uncapped (`role_limits.owner => null`) for the same reason — a
-single-owner cap makes an organization unable to survive losing its owner. What
-still cannot happen is reaching **zero** owners.
+TYDIR decides who belongs to an organization, at which role, and who may hand
+roles out (its own rules: nobody assigns above their own rank; an organization
+always keeps an owner). TYDAL keeps a copy of each membership and only reads it
+([TYDIR.md](TYDIR.md)).
 
 ### Vault-connected workspaces
 
@@ -169,7 +163,7 @@ because roles change mid-session and per-record rules are not knowable from a
 toolbar.
 
 Frontend helpers live in `src/constants/roles.ts` (`isPlatformAdmin`,
-`canManageOrg`, `hasOrgRoleAtLeast`, `assignableRoles`, `can`) and
+`canManageOrg`, `hasOrgRoleAtLeast`, `can`) and
 `src/hooks/usePermissions.ts`. `current_organization_role` is typed as the role
 union, so a stray value is a compile error. Permissions are per-organization, so
 `invalidatePermissions()` fires on organization switch and notifies mounted

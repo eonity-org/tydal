@@ -19,23 +19,6 @@ export interface PaginatedMeta {
   last_page: number
 }
 
-export interface AdminUserOrg {
-  id: string
-  name: string
-  pivot: { role: string }
-}
-
-export interface AdminUser {
-  id: string
-  name: string
-  email: string
-  is_superadmin: boolean
-  is_active: boolean
-  organizations_count: number
-  organizations?: AdminUserOrg[]
-  created_at: string
-}
-
 export interface AdminOrganization {
   id: string
   name: string

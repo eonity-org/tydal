@@ -2,15 +2,11 @@
 
 namespace App\Http\Controllers\API;
 
-use App\Enums\OrganizationRole;
 use App\Http\Controllers\Controller;
 use App\Models\Organization;
 use App\Models\User;
-use App\Support\Permissions;
 use App\Services\Interfaces\OrganizationServiceInterface;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 
 class OrganizationController extends Controller
 {
@@ -149,5 +145,4 @@ class OrganizationController extends Controller
             ],
         ]);
     }
-
 }
