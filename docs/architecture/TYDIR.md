@@ -15,6 +15,30 @@ TYDIR's own guides: `docs/products.md` (the entry token, the events, the service
 
 TYDAL has no read-only mode yet, so a paused product closes the organization here. It doesn't keep paused memberships either: a paused member leaves, and their role comes back with their next entry once resumed.
 
+## What TYDAL keeps, and what it doesn't
+
+TYDAL keeps **copies of the data**, not of TYDIR's code: the least it needs, because its own records point at people and organizations (who owns a resource, which organization a collection belongs to, the role checked before an edit).
+
+| Copy | Fields |
+|---|---|
+| A person | name, email, platform administrator or not |
+| An organization | name, address |
+| A membership | the person's role in that organization |
+
+Every copy has TYDIR's id. TYDAL never decides any of it: it writes down what TYDIR tells it and reads it back.
+
+The code that keeps the copies in step is in `backend/app/Support/Tydir`, and that's all of it:
+
+| Code | What it does |
+|---|---|
+| `TydirVerifier`, `TydirKeys` | Checks the entry token and the events' signatures with TYDIR's public keys |
+| `TydirDirectory` | Creates and updates the copies when someone enters or an event arrives. A new organization gets its default workspace, owned by the first person to arrive: TYDAL's own space for its content, not account management |
+| `TydirApi` | Calls TYDIR's service API, with TYDAL's credential: inviting curators for FullFrame (`exhibitions:create --curator`) |
+
+None of TYDIR's own logic is here: no sign-in, passwords, invitations, organization management, or rules on who may give whom which role. Those are TYDIR's alone.
+
+The one account TYDAL still makes itself is the machine account `php artisan mcp:token` creates for AI tools (MCP). It's a service account, not a person, and TYDIR has no machine accounts.
+
 ## Installing TYDAL with TYDIR
 
 The install scripts set TYDIR up with TYDAL, through `tools/deploy/tydir.sh`:
