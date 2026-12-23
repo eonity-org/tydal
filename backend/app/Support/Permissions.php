@@ -2,6 +2,9 @@
 
 namespace App\Support;
 
+use App\Models\Organization;
+use App\Models\User;
+
 /**
  * Reading config/permissions.php — the one place that knows how a role's
  * permission list is looked up and how a wildcard matches.
@@ -51,5 +54,33 @@ final class Permissions
         }
 
         return false;
+    }
+
+    /**
+     * The person's role in THIS organization: 'superadmin' for platform
+     * administrators, their membership's role, or null when they are not a
+     * member. Not the role in the organization they are working in
+     * (currentPermissions()): someone may be an admin of one and a viewer of
+     * another.
+     */
+    public static function roleIn(User $user, Organization $organization): ?string
+    {
+        if ($user->isSuperAdmin()) {
+            return 'superadmin';
+        }
+
+        $role = $user->organizations()
+            ->where('organizations.id', $organization->id)
+            ->first()
+            ?->getRelationValue('pivot')
+            ?->getAttribute('role');
+
+        return is_string($role) ? $role : null;
+    }
+
+    /** May this person do $ability in this organization (by their role there)? */
+    public static function allowsIn(User $user, Organization $organization, string $ability): bool
+    {
+        return self::allows(self::forRole(self::roleIn($user, $organization)), $ability);
     }
 }

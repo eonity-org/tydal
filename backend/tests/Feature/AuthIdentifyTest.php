@@ -64,7 +64,7 @@ class AuthIdentifyTest extends TestCase
     {
         $this->identify('wrong')->assertStatus(401);
 
-        $this->user->update(['is_active' => false]);
+        $this->user->forceFill(['is_active' => false])->save();
         $this->identify()->assertStatus(403);
     }
 

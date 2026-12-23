@@ -117,6 +117,23 @@ class PlatformControllerTest extends TestCase
             ->assertJsonValidationErrors(['name', 'type', 'owner_email']);
     }
 
+    public function test_superadmin_sets_the_platform_flags_of_an_account(): void
+    {
+        $id = $this->actingAs($this->superAdmin)
+            ->postJson('/api/v1/platform/users', [
+                'name' => 'Second Admin',
+                'email' => 'second.admin@example.test',
+                'password' => 'secret-password',
+                'is_superadmin' => true,
+            ])->assertStatus(201)->json('data.user.id');
+        $this->assertDatabaseHas('users', ['id' => $id, 'is_superadmin' => true, 'is_active' => true]);
+
+        $this->actingAs($this->superAdmin)
+            ->putJson("/api/v1/platform/users/{$id}", ['is_superadmin' => false, 'is_active' => false])
+            ->assertStatus(200);
+        $this->assertDatabaseHas('users', ['id' => $id, 'is_superadmin' => false, 'is_active' => false]);
+    }
+
     public function test_superadmin_can_suspend_organization(): void
     {
         $organization = Organization::factory()->create(['is_active' => true]);

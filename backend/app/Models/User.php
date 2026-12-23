@@ -82,10 +82,11 @@ class User extends Authenticatable
         'email',
         'password',
         'avatar_url',
-        'is_active',
-        'is_superadmin',
         'last_organization_id',
     ];
+
+    // is_active and is_superadmin are set only explicitly (forceFill,
+    // forceCreate), never from a request's data.
 
     protected $hidden = [
         'password',

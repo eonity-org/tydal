@@ -207,11 +207,22 @@ reuses the user and adds them to the organization.
 address a minute (a stranger can't lock an owner out from elsewhere), under a
 per-address ceiling of 20 a minute against trying many emails; a success clears
 the count. `/auth/identify` counts per email (5 a minute, 60 per address).
-`/register` is capped at 10 a minute per address. A limited request gets 429
+`/register` is capped at 10 a minute per address. Each limited route keeps its
+own count. A limited request gets 429
 with `Retry-After`, and the SPA shows TYDAL's message.
+
+**Sign-up** (`/register`) is closed unless the installation sets
+`TYDAL_ALLOW_REGISTRATION=true`. A new account belongs to no organization, and a
+request naming an `organization_id` is refused: an organization's owner or admin,
+or a platform administrator, adds people to it.
 
 ## Guards worth knowing
 
+- What someone may do **to an organization** (edit or delete it, manage its
+  members, the roles they may hand out) follows their role in *that*
+  organization, not in the one they are working in (`Permissions::roleIn`).
+- `is_superadmin` and `is_active` are not mass-assignable: code sets them
+  explicitly (`forceFill`, `forceCreate`).
 - A platform administrator cannot **revoke their own** platform role, nor remove
   the **last** one that exists, nor deactivate their own account.
 - The **last owner** of an organization cannot be demoted or removed.

@@ -10,8 +10,21 @@ class AuthTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_user_can_register(): void
+    public function test_sign_up_is_closed_by_default(): void
     {
+        $this->postJson('/api/v1/register', [
+            'name' => 'Test User',
+            'email' => 'test@example.com',
+            'password' => 'password123',
+        ])->assertStatus(403)->assertJsonPath('code', 'registration_closed');
+
+        $this->assertDatabaseMissing('users', ['email' => 'test@example.com']);
+    }
+
+    public function test_user_can_register_where_sign_up_is_open(): void
+    {
+        config(['tydal.allow_registration' => true]);
+
         $response = $this->postJson('/api/v1/register', [
             'name' => 'Test User',
             'email' => 'test@example.com',
@@ -41,8 +54,24 @@ class AuthTest extends TestCase
         ]);
     }
 
+    public function test_signing_up_never_makes_a_platform_administrator(): void
+    {
+        config(['tydal.allow_registration' => true]);
+
+        $this->postJson('/api/v1/register', [
+            'name' => 'Test User',
+            'email' => 'test@example.com',
+            'password' => 'password123',
+            'is_superadmin' => true,
+        ])->assertStatus(201);
+
+        $this->assertFalse(User::where('email', 'test@example.com')->firstOrFail()->is_superadmin);
+    }
+
     public function test_user_cannot_register_with_existing_email(): void
     {
+        config(['tydal.allow_registration' => true]);
+
         User::factory()->create([
             'email' => 'test@example.com',
         ]);

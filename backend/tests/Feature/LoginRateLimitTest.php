@@ -60,6 +60,18 @@ class LoginRateLimitTest extends TestCase
         }
     }
 
+    public function test_each_limited_route_keeps_its_own_count(): void
+    {
+        foreach (range(1, 12) as $i) {
+            $this->login('wrong', "user{$i}@example.org")->assertStatus(401);
+        }
+
+        // 12 sign-ins are past sign-up's 10 a minute, but are not sign-ups.
+        $this->withServerVariables(['REMOTE_ADDR' => '10.0.0.1'])
+            ->postJson('/api/v1/register', [])
+            ->assertStatus(403);
+    }
+
     public function test_one_address_cannot_sweep_many_emails(): void
     {
         foreach (range(1, 20) as $i) {

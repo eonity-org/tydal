@@ -24,6 +24,16 @@ class SuperadminTest extends TestCase
         $this->regularUser = User::factory()->create();
     }
 
+    public function test_the_platform_flags_are_not_mass_assignable(): void
+    {
+        $this->regularUser->update(['name' => 'Renamed', 'is_superadmin' => true, 'is_active' => false]);
+
+        $user = $this->regularUser->refresh();
+        $this->assertSame('Renamed', $user->name);
+        $this->assertFalse($user->is_superadmin);
+        $this->assertTrue($user->is_active);
+    }
+
     public function test_superadmin_has_is_superadmin_flag(): void
     {
         $this->assertTrue($this->superAdmin->is_superadmin);

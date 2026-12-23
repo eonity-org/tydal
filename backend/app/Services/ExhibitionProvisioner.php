@@ -201,7 +201,7 @@ class ExhibitionProvisioner
             $created = $user === null;
             if ($created) {
                 $generated = $password === null ? Str::password(16, symbols: false) : null;
-                $user = User::create([
+                $user = User::forceCreate([
                     'name' => $name ?: Str::before($email, '@'),
                     'email' => $email,
                     'password' => Hash::make($password ?? $generated),

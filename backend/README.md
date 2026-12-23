@@ -73,7 +73,7 @@ The test suite includes integration checks for Tika, Elasticsearch, and the conf
 
 All API routes are registered under `/api/v1`.
 
-- `POST /login`, `POST /register`, `GET /me`, `POST /logout`, `POST /refresh`
+- `POST /login`, `POST /register` (only with `TYDAL_ALLOW_REGISTRATION=true`), `GET /me`, `POST /logout`, `POST /refresh`
 - `/organizations` and organization user management
 - `/workspaces`, workspace catalogues, workspace Q&A, workspace vault links
 - `/collections`, `/collection-schemes`, `/search-indexes`

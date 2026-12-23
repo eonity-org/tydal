@@ -72,7 +72,7 @@ class UserCreate extends Command
         $generated = $password === null ? Str::password(16, symbols: false) : null;
 
         $user = DB::transaction(function () use ($email, $password, $generated, $organization, $role): User {
-            $user = User::create([
+            $user = User::forceCreate([
                 'name' => trim((string) $this->option('name')) ?: Str::before($email, '@'),
                 'email' => $email,
                 'password' => $password ?? $generated,

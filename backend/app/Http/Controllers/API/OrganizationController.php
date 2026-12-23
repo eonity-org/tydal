@@ -9,6 +9,7 @@ use App\Http\Requests\UpdateOrganizationRequest;
 use App\Models\Organization;
 use App\Models\User;
 use App\Services\Interfaces\OrganizationServiceInterface;
+use App\Support\Permissions;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -388,7 +389,9 @@ class OrganizationController extends Controller
         OrganizationRole $role,
         ?string $excludeUserId = null,
     ): ?JsonResponse {
-        $actor = currentEffectiveRole();
+        /** @var User $user */
+        $user = auth()->user();
+        $actor = Permissions::roleIn($user, $organization);
         $mayAssign = $actor === 'superadmin'
             || (($actorRole = OrganizationRole::tryFromValue($actor)) && $actorRole->canAssign($role));
 

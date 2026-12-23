@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\API;
 
-use App\Enums\OrganizationRole;
 use App\Http\Controllers\Controller;
 use App\Models\Organization;
 use App\Models\User;
@@ -25,15 +24,28 @@ class AuthController extends Controller
     }
 
     /**
-     * Register a new user.
+     * Sign up. Off unless the installation opens it
+     * (config tydal.allow_registration). A new account belongs to no
+     * organization: only that organization's own people, or a platform
+     * administrator, can add someone to it.
      */
     public function register(Request $request): JsonResponse
     {
+        if (! config('tydal.allow_registration')) {
+            return response()->json([
+                'success' => false,
+                'code' => 'registration_closed',
+                'message' => 'Sign-up is closed here. Ask an administrator for an account.',
+            ], 403);
+        }
+
         $validator = Validator::make($request->all(), [
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users'],
             'password' => ['required', 'string', 'min:8'],
-            'organization_id' => ['nullable', 'uuid', 'exists:organizations,id'],
+            // Refused rather than ignored, so a caller that counted on joining
+            // finds out.
+            'organization_id' => ['prohibited'],
         ]);
 
         if ($validator->fails()) {
@@ -48,21 +60,7 @@ class AuthController extends Controller
             'name' => $request->name,
             'email' => $request->email,
             'password' => Hash::make($request->password),
-            'organization_id' => $request->organization_id,
         ]);
-
-        // If organization provided, attach user to it at the configured default
-        // role. (Previously 'org-member' plus a non-existent 'id' column, which
-        // made every registration-with-organization fail — see the same repair
-        // in OrganizationService::createOrganization.)
-        if ($request->organization_id) {
-            $organization = Organization::find($request->organization_id);
-            if ($organization) {
-                $organization->users()->attach($user->id, [
-                    'role' => OrganizationRole::default()->value,
-                ]);
-            }
-        }
 
         // Create Sanctum token
         $token = $user->createToken('auth-token', ['*'], now()->addHour());

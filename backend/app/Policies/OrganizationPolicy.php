@@ -4,8 +4,13 @@ namespace App\Policies;
 
 use App\Models\Organization;
 use App\Models\User;
+use App\Support\Permissions;
 use Illuminate\Auth\Access\HandlesAuthorization;
 
+/**
+ * Checks on one organization go by the person's role in THAT organization
+ * (Permissions::allowsIn), not in the one they are working in.
+ */
 class OrganizationPolicy
 {
     use HandlesAuthorization;
@@ -35,8 +40,7 @@ class OrganizationPolicy
      */
     public function view(User $user, Organization $organization): bool
     {
-        return $user->can('organizations.view')
-            && $user->organizations->contains('id', $organization->id);
+        return Permissions::allowsIn($user, $organization, 'organizations.view');
     }
 
     /**
@@ -55,13 +59,12 @@ class OrganizationPolicy
      * could never be written (its only two writers also passed an `id` column
      * the pivot does not have, so they threw), which made this permanently
      * false for everyone: no organization owner could invite or promote
-     * anybody, and membership was a superadmin-only act. Membership plus the
-     * config permission is the rule that was intended.
+     * anybody, and membership was a superadmin-only act. The role held in
+     * this organization plus the config permission is the rule.
      */
     public function update(User $user, Organization $organization): bool
     {
-        return $user->can('organizations.update')
-            && $user->organizations->contains('id', $organization->id);
+        return Permissions::allowsIn($user, $organization, 'organizations.update');
     }
 
     /**
@@ -69,7 +72,6 @@ class OrganizationPolicy
      */
     public function delete(User $user, Organization $organization): bool
     {
-        return $user->can('organizations.delete')
-            && $user->organizations->contains('id', $organization->id);
+        return Permissions::allowsIn($user, $organization, 'organizations.delete');
     }
 }

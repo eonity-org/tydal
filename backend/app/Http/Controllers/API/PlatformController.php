@@ -244,7 +244,7 @@ class PlatformController extends Controller
             'organizations.*.role' => 'required|string|in:owner,admin,editor,viewer',
         ]);
 
-        $user = User::create([
+        $user = User::forceCreate([
             'name' => $request->name,
             'email' => $request->email,
             'password' => Hash::make($request->password),
@@ -321,7 +321,7 @@ class PlatformController extends Controller
             $data['password'] = Hash::make($request->password);
         }
 
-        $user->update($data);
+        $user->forceFill($data)->save();
 
         if ($request->has('organizations')) {
             $syncData = [];

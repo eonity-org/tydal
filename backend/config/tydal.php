@@ -3,6 +3,20 @@
 return [
     /*
     |--------------------------------------------------------------------------
+    | Sign-up
+    |--------------------------------------------------------------------------
+    |
+    | Whether anyone who reaches this installation may create an account
+    | (POST /api/v1/register). Off by default: accounts are made by a platform
+    | administrator or with `php artisan user:create`. When on, a new account
+    | still belongs to no organization until someone adds it to one.
+    |
+    */
+
+    'allow_registration' => (bool) env('TYDAL_ALLOW_REGISTRATION', false),
+
+    /*
+    |--------------------------------------------------------------------------
     | Collection quota
     |--------------------------------------------------------------------------
     |

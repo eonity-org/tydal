@@ -71,8 +71,6 @@ class McpToken extends Command
                 'name' => 'MCP Service',
                 // Machine account: random password, never used interactively.
                 'password' => Hash::make(Str::password(40)),
-                'is_active' => true,
-                'is_superadmin' => false,
             ]
         );
 

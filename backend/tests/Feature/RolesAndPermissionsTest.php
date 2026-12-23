@@ -350,24 +350,75 @@ class RolesAndPermissionsTest extends TestCase
         ]);
     }
 
-    public function test_registering_into_an_organization_uses_the_default_role(): void
+    public function test_signing_up_cannot_join_an_organization(): void
     {
+        config(['tydal.allow_registration' => true]);
         $organization = $this->organization();
 
-        $response = $this->postJson('/api/v1/register', [
+        $this->postJson('/api/v1/register', [
             'name' => 'New Person',
             'email' => 'new.person@example.test',
             'password' => 'secret-password',
-            'password_confirmation' => 'secret-password',
             'organization_id' => $organization->id,
-        ]);
+        ])->assertStatus(422)->assertJsonValidationErrors(['organization_id']);
 
-        $response->assertStatus(201);
+        $this->assertDatabaseMissing('users', ['email' => 'new.person@example.test']);
+    }
 
+    // ------------------------------------- the role in the organization acted on
+
+    /** An owner of one organization, working in it, who is only a viewer of $other. */
+    private function ownerElsewhereViewerOf(Organization $other): string
+    {
+        [$user, $token] = $this->member($this->organization(), OrganizationRole::OWNER);
+        $other->users()->attach($user->id, ['role' => OrganizationRole::VIEWER->value]);
+
+        return $token;
+    }
+
+    public function test_an_owner_of_one_organization_cannot_manage_another_where_they_are_a_viewer(): void
+    {
+        $other = $this->organization();
+        [$member] = $this->member($other, OrganizationRole::EDITOR);
+        $stranger = User::factory()->create();
+        $token = $this->ownerElsewhereViewerOf($other);
+        $url = "/api/v1/organizations/{$other->id}";
+
+        $this->withToken($token)->getJson($url)->assertStatus(200);
+        $this->withToken($token)->putJson($url, ['name' => 'Taken over'])->assertStatus(403);
+        $this->withToken($token)->postJson("{$url}/users", ['user_id' => $stranger->id, 'role' => 'admin'])->assertStatus(403);
+        $this->withToken($token)->putJson("{$url}/users/{$member->id}", ['role' => 'viewer'])->assertStatus(403);
+        $this->withToken($token)->deleteJson("{$url}/users/{$member->id}")->assertStatus(403);
+        $this->withToken($token)->deleteJson($url)->assertStatus(403);
+
+        $this->assertDatabaseHas('organizations', ['id' => $other->id, 'name' => $other->name]);
         $this->assertDatabaseHas('organization_user', [
-            'organization_id' => $organization->id,
-            'role' => OrganizationRole::default()->value,
+            'organization_id' => $other->id, 'user_id' => $member->id, 'role' => 'editor',
         ]);
+    }
+
+    public function test_the_roles_someone_may_hand_out_are_those_of_that_organization(): void
+    {
+        // Owner where they work, admin of the other: an admin cannot make an owner.
+        $other = $this->organization();
+        [$user, $token] = $this->member($this->organization(), OrganizationRole::OWNER);
+        $other->users()->attach($user->id, ['role' => OrganizationRole::ADMIN->value]);
+        $newcomer = User::factory()->create();
+        $url = "/api/v1/organizations/{$other->id}/users";
+
+        $this->withToken($token)->postJson($url, ['user_id' => $newcomer->id, 'role' => 'owner'])->assertStatus(403);
+        $this->withToken($token)->postJson($url, ['user_id' => $newcomer->id, 'role' => 'editor'])->assertStatus(201);
+    }
+
+    public function test_a_viewer_where_they_work_can_still_manage_the_organization_they_own(): void
+    {
+        $own = $this->organization();
+        [$user, $token] = $this->member($this->organization(), OrganizationRole::VIEWER);
+        $own->users()->attach($user->id, ['role' => OrganizationRole::OWNER->value]);
+
+        $this->withToken($token)
+            ->putJson("/api/v1/organizations/{$own->id}", ['name' => 'Renamed by its owner'])
+            ->assertStatus(200);
     }
 
     // ------------------------------------------------- permissions on the wire

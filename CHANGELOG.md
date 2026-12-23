@@ -4,6 +4,35 @@ All notable changes to TYDAL are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.0.0/); this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.5.1] — Unreleased
+
+A security release: update every installation.
+
+### Security
+
+- **Sign-up is closed by default.** `POST /register` answers 403 unless the
+  installation sets `TYDAL_ALLOW_REGISTRATION=true`, and a new account never
+  joins an organization by itself: a request with an `organization_id` is
+  refused.
+- **Roles come from the organization acted on.** Editing or deleting an
+  organization, managing its members and the roles one may hand out now follow
+  the person's role in that organization, not in the one they are working in.
+- `is_superadmin` and `is_active` are no longer mass-assignable.
+- **Each rate limit keeps its own count.** The limited routes shared one count
+  per address, so use of one could exhaust another.
+- **Package updates** for published advisories, in the server's and the
+  JavaScript packages (among them Laravel, Symfony, Guzzle, React Router and the
+  MCP SDK).
+
+### Upgrading
+
+No migrations. Reinstall the packages (`composer install`, `npm ci`), rebuild
+the frontend and refresh Laravel's configuration and route caches. If people
+create their own accounts in your installation, set
+`TYDAL_ALLOW_REGISTRATION=true` in `backend/.env`; otherwise make accounts with
+`php artisan user:create` or in the platform's users page. `@tydal/client`,
+`@tydal/org-mcp` and `@tydal/vault-mcp` keep their versions.
+
 ## [1.5.0] — 2026-10-08 
 
 ### Added
@@ -662,7 +691,8 @@ layer); as a shipped product it is version 1.0.0.
   [`MIGRATION_V1_V2.md`](docs/planning/MIGRATION_V1_V2.md), CLI guide, and
   OpenAPI 3.0 spec.
 
-[Unreleased]: https://github.com/eonity-org/tydal/compare/v1.5.0...HEAD
+[Unreleased]: https://github.com/eonity-org/tydal/compare/v1.5.1...HEAD
+[1.5.1]: https://github.com/eonity-org/tydal/compare/v1.5.0...v1.5.1
 [1.5.0]: https://github.com/eonity-org/tydal/compare/v1.4.1...v1.5.0
 [1.4.1]: https://github.com/eonity-org/tydal/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/eonity-org/tydal/compare/v1.3.0...v1.4.0
