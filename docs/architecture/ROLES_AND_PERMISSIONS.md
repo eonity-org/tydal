@@ -225,7 +225,8 @@ or a platform administrator, adds people to it.
   explicitly (`forceFill`, `forceCreate`).
 - A platform administrator cannot **revoke their own** platform role, nor remove
   the **last** one that exists, nor deactivate their own account.
-- The **last owner** of an organization cannot be demoted or removed.
+- The **last owner** of an organization cannot be demoted or removed, and only
+  another owner (or a platform administrator) can demote or remove an owner.
 - An organization's member list requires `organizations.view` — it previously had
   no authorization at all, so any authenticated user could read any
   organization's members.

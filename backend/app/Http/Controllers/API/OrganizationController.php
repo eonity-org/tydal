@@ -316,6 +316,10 @@ class OrganizationController extends Controller
             ], 404);
         }
 
+        if ($currentRole === OrganizationRole::OWNER && ($refusal = $this->refuseChangingOwner($organization))) {
+            return $refusal;
+        }
+
         // Demoting the only owner would leave the organization with nobody able
         // to administer it.
         if ($currentRole === OrganizationRole::OWNER && $role !== OrganizationRole::OWNER
@@ -358,6 +362,10 @@ class OrganizationController extends Controller
 
         $currentRole = $this->memberRole($organization, $userId);
 
+        if ($currentRole === OrganizationRole::OWNER && ($refusal = $this->refuseChangingOwner($organization))) {
+            return $refusal;
+        }
+
         if ($currentRole === OrganizationRole::OWNER
             && $this->countRole($organization, OrganizationRole::OWNER) <= 1) {
             return response()->json([
@@ -372,6 +380,26 @@ class OrganizationController extends Controller
             'success' => true,
             'message' => 'User removed from organization successfully',
         ]);
+    }
+
+    /**
+     * Refuse to demote or remove an owner unless the caller is one too (or a
+     * platform administrator): whoever may not make an owner may not unmake
+     * one. Returns null when it is allowed.
+     */
+    private function refuseChangingOwner(Organization $organization): ?JsonResponse
+    {
+        /** @var User $user */
+        $user = auth()->user();
+
+        if (in_array(Permissions::roleIn($user, $organization), ['superadmin', OrganizationRole::OWNER->value], true)) {
+            return null;
+        }
+
+        return response()->json([
+            'success' => false,
+            'message' => 'Only an owner can change or remove another owner.',
+        ], 403);
     }
 
     /**

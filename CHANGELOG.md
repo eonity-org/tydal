@@ -17,6 +17,8 @@ A security release: update every installation.
 - **Roles come from the organization acted on.** Editing or deleting an
   organization, managing its members and the roles one may hand out now follow
   the person's role in that organization, not in the one they are working in.
+- **Only an owner can demote or remove another owner** (or a platform
+  administrator); an organization's administrators could.
 - `is_superadmin` and `is_active` are no longer mass-assignable.
 - **Each rate limit keeps its own count.** The limited routes shared one count
   per address, so use of one could exhaust another.

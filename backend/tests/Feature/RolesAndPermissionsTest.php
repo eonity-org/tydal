@@ -421,6 +421,39 @@ class RolesAndPermissionsTest extends TestCase
             ->assertStatus(200);
     }
 
+    // ------------------------------------------------------ owners are protected
+
+    public function test_an_admin_cannot_demote_or_remove_an_owner(): void
+    {
+        $organization = $this->organization();
+        [$owner] = $this->member($organization, OrganizationRole::OWNER);
+        $this->member($organization, OrganizationRole::OWNER);
+        [$editor] = $this->member($organization, OrganizationRole::EDITOR);
+        [, $token] = $this->member($organization, OrganizationRole::ADMIN);
+        $url = "/api/v1/organizations/{$organization->id}/users";
+
+        $this->withToken($token)->putJson("{$url}/{$owner->id}", ['role' => 'viewer'])->assertStatus(403);
+        $this->withToken($token)->deleteJson("{$url}/{$owner->id}")->assertStatus(403);
+        $this->assertDatabaseHas('organization_user', [
+            'organization_id' => $organization->id, 'user_id' => $owner->id, 'role' => 'owner',
+        ]);
+
+        // Everyone else, as before.
+        $this->withToken($token)->deleteJson("{$url}/{$editor->id}")->assertStatus(200);
+    }
+
+    public function test_an_owner_can_demote_and_remove_another_owner(): void
+    {
+        $organization = $this->organization();
+        [$second] = $this->member($organization, OrganizationRole::OWNER);
+        [$third] = $this->member($organization, OrganizationRole::OWNER);
+        [, $token] = $this->member($organization, OrganizationRole::OWNER);
+        $url = "/api/v1/organizations/{$organization->id}/users";
+
+        $this->withToken($token)->putJson("{$url}/{$second->id}", ['role' => 'admin'])->assertStatus(200);
+        $this->withToken($token)->deleteJson("{$url}/{$third->id}")->assertStatus(200);
+    }
+
     // ------------------------------------------------- permissions on the wire
 
     public function test_me_reports_the_permissions_the_dashboard_gates_on(): void

@@ -148,7 +148,9 @@ function OrgMembersTab() {
   ]
 
   const canRemove = (row: OrganizationMember) =>
-    mayManage && !(row.pivot?.role === 'owner' && ownerCount <= 1)
+    mayManage
+    // Only an owner (or a platform admin) may remove an owner, and never the last.
+    && !(row.pivot?.role === 'owner' && (ownerCount <= 1 || !offerableRoles.includes('owner')))
 
   return (
     <>
