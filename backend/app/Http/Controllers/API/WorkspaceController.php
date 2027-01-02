@@ -706,7 +706,7 @@ class WorkspaceController extends Controller
         return response()->json([
             'success' => true,
             'data' => [
-                'batches' => $batches->items(),
+                'batches' => $batches->getCollection()->each(fn (Workspace $batch) => $batch->makeVisible('auto_approve_log')),
             ],
             'meta' => [
                 'pagination' => [

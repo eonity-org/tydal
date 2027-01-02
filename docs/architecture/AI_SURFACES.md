@@ -132,22 +132,16 @@ API key and speaks the same REST API the SPA does.
 | Tool | Group | |
 |---|---|---|
 | `list_workspaces` · `browse_workspace` · `search_workspace` | read | inventory, faceted paging, hybrid search |
-| `get_resource` · `list_resource_chunks` · `get_vault_links` | read | full metadata, raw extracted text in reading order, public URLs |
+| `get_resource` · `read_image` · `list_resource_chunks` · `get_vault_links` | read | full metadata, the picture itself, raw extracted text in reading order, public URLs |
 | `ask_workspace` · `ask_vault` | ask | RAG over indexed documents; `ask_vault` retrieves through the vault's own tier-gated ops with resource-level citations |
 | `create_workspace` · `add_resource_to_workspace` · `remove_resource_from_workspace` | write | curation |
 | `update_resource_metadata` · `sync_tags` | write | **name, description, scheme fields, language, state; tags by label** |
 | `upload_file` | write | attach a local file to a resource |
 
-> ⚠️ No tool here fetches binary bytes server-side and returns them inline —
-> unlike `vault-mcp`'s `read_image` (§3 below), which exists specifically
-> for that. `get_resource`/`browse_workspace`/`get_vault_links` only ever
-> return `storage/`-path URLs; **the calling AI can never actually see an
-> image through `org-mcp`**, only fetch metadata and extracted text about it
-> (`list_resource_chunks`, `ask_workspace`/`ask_vault`). That matches this
-> surface's documented use cases (curate, tag, RAG over text) — none require
-> visual inspection — but a workflow that does ("look at this image and
-> improve its description") needs a separate `vault-mcp` connection to the
-> same data today.
+> `read_image` returns the picture itself (a photo, or the first page of a
+> PDF), fetched server-side as the caller. The `storage/` addresses that
+> `get_resource` gives open only for people signed in to TYDAL
+> (`StorageController`), so an address alone is of no use to the calling AI.
 
 `update_resource_metadata` + `sync_tags` are the direct substitute for an AITY
 pass — with the difference that they write **final values**, not suggestions.

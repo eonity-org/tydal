@@ -63,9 +63,8 @@ A resource's **state** decides whether anyone sees it:
 
 Archived resources no longer appear in the library or in searches. To find them
 again, open **Archived**, next to *Deleted resources* at the far right of the
-second row. It works like the trash ([chapter 7](07-trash.md)): editors see the
-resources they own, administrators and owners see every archived resource in the
-organization, sorted by the date they were archived (newest first), name or ID;
+second row. It works like the trash ([chapter 7](07-trash.md)): editors,
+administrators and owners see every archived resource in the organization, sorted by the date they were archived (newest first), name or ID;
 each card shows when it was archived. Each card has two icons: the first
 sets that resource **live** again, the second moves it to the **trash** (after
 confirming). **Set all live** brings back the whole list, and **Delete all**
@@ -74,8 +73,8 @@ many it skipped and they stay on the page.
 
 ### When some resources can't be changed
 
-You may gather resources you aren't allowed to change, for example an editor's
-basket holding a colleague's resources. TYDAL then changes the ones it can and
+You may gather resources you aren't allowed to change, for example an editor
+deleting a colleague's resources. TYDAL then changes the ones it can and
 tells you how many it skipped. The skipped ones **stay in the basket**, so an
 administrator can finish the job.
 

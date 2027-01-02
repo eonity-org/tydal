@@ -296,7 +296,7 @@ if [ "$TOPO" = "docker" ]; then
   echo "Installing PHP dependencies (composer, in $(stack_container app))…"
   app_exec composer install --no-interaction --no-progress --quiet
   grep -q '^APP_KEY=base64:' "$ROOT/backend/.env" || app_exec php artisan key:generate
-  app_exec php artisan storage:link || true
+  rm -f "$ROOT/backend/public/storage" # the open folder of older versions (GET /storage is a route now)
 else
   if ! command -v php >/dev/null 2>&1 || ! command -v composer >/dev/null 2>&1; then
     echo "install.sh: the host application tier needs php + composer on the host." >&2
@@ -307,7 +307,7 @@ else
   echo "Installing PHP dependencies (composer)…"
   composer install --no-interaction --no-progress --quiet
   grep -q '^APP_KEY=base64:' .env || php artisan key:generate
-  php artisan storage:link || true
+  rm -f public/storage # the open folder of older versions (GET /storage is a route now)
 fi
 
 # --- frontend dependencies ---

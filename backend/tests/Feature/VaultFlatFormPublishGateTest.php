@@ -13,6 +13,7 @@ use App\Models\Vault;
 use App\Models\VaultKey;
 use App\Models\Workspace;
 use App\Services\VaultLinkService;
+use App\Services\VaultSignatureService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -20,11 +21,9 @@ use Tests\TestCase;
 /**
  * The legacy flat address /vault/{hash} and the publish gate.
  *
- * `delivery` vaults keep their CDN semantics — the hash alone is the whole
- * credential, as it was before `is_published` existed. Projection purposes
- * (gallery/obsidian/ai/mixed) must answer to the same publish gate as the
- * /h/ and /v/ forms, or a private vault's works would be reachable by anyone
- * who ever saw a link hash.
+ * Every purpose answers to the same gate as the /h/ and /v/ forms: the address
+ * alone opens a public vault; a private one takes a key or a signed grant, or
+ * its files would be open to anyone who ever saw a link hash.
  */
 class VaultFlatFormPublishGateTest extends TestCase
 {
@@ -94,14 +93,31 @@ class VaultFlatFormPublishGateTest extends TestCase
             ->assertStatus(200);
     }
 
-    public function test_delivery_vaults_keep_their_legacy_cdn_semantics(): void
+    public function test_a_private_delivery_vault_needs_a_key_or_a_signed_grant(): void
     {
-        // Unpublished, no key — the flat hash has always been enough here, and
-        // existing CDN URLs must not break.
         $vault = Vault::factory()->purpose(VaultPurpose::DELIVERY)->create([
             'organization_id' => $this->org->id,
-            'slug' => 'cdn-vault',
+            'slug' => 'files-vault',
             'state' => VaultState::PRIVATE->value,
+        ]);
+        $hash = $this->linkInVault($vault);
+
+        foreach (['', '/info', '/download'] as $what) {
+            $this->get("/vault/{$hash}{$what}")->assertStatus(404);
+        }
+
+        ['sig' => $sig, 'exp' => $exp] = app(VaultSignatureService::class)->sign($vault, $hash, now()->addHour());
+        $this->get("/vault/{$hash}/info?sig={$sig}&exp={$exp}")->assertStatus(200);
+
+        [, $plaintext] = VaultKey::mint($vault, 'test');
+        $this->withHeader('X-Vault-Key', $plaintext)->get("/vault/{$hash}/info")->assertStatus(200);
+    }
+
+    public function test_a_public_delivery_vault_opens_with_the_address_alone(): void
+    {
+        $vault = Vault::factory()->purpose(VaultPurpose::DELIVERY)->published()->create([
+            'organization_id' => $this->org->id,
+            'slug' => 'cdn-vault',
         ]);
         $hash = $this->linkInVault($vault);
 

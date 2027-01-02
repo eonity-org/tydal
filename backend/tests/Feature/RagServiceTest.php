@@ -120,6 +120,30 @@ class RagServiceTest extends TestCase
         $rag->ask($this->collection->fresh()->load('searchIndex', 'organization'), 'anything?');
     }
 
+    /** The chunks index doesn't know that a resource left the library; the answer must. */
+    public function test_ask_never_uses_a_resource_that_is_not_live(): void
+    {
+        foreach (['archived', 'trashed', 'gone'] as $case) {
+            $this->resource->restore();
+            $this->resource->update(['state' => $case === 'archived' ? ResourceState::ARCHIVED : ResourceState::LIVE]);
+            if ($case === 'trashed') {
+                $this->resource->delete();
+            }
+            $hit = $this->makeHit('chunk-1', 1, 'a private address');
+            if ($case === 'gone') {
+                $hit['resource_id'] = '01890000-0000-7000-8000-00000000dead';
+            }
+
+            $llm = Mockery::mock(LlmServiceInterface::class);
+            $llm->shouldNotReceive('chat');
+
+            $result = (new RagService($this->mockEs([$hit]), $this->mockEmbedder(), $llm))
+                ->ask($this->collection->load('searchIndex'), 'Which address?');
+
+            $this->assertSame([], $result['sources'], $case);
+        }
+    }
+
     public function test_ask_returns_answer_and_sources(): void
     {
         $hits = $this->fakeHits(2);
@@ -308,5 +332,31 @@ class RagServiceTest extends TestCase
         $mock->shouldReceive('getModel')->andReturn('test-model');
 
         return $mock;
+    }
+
+    /** Models shorten long names; the list under the answer must still have them. */
+    public function test_a_resource_named_in_short_is_among_the_sources(): void
+    {
+        $this->resource->update(['name' => 'North Light: Lamp Care Guide for Aurelia Hand-Blown Glass Lamps']);
+        $other = $this->sibling('North Light Workshop Order – Forty Aurelia Lamps');
+        $third = $this->sibling('North Light: Lamp Catalogue');
+        $hits = [$this->makeHit('c1', 2)];
+        foreach ([$other, $third] as $i => $resource) {
+            $hits[] = ['chunk_id' => "o{$i}", 'resource_id' => $resource->id, 'file_id' => "f{$i}", 'page_number' => 1, 'content' => 'x'];
+        }
+        $ask = fn (string $answer) => array_column((new RagService($this->mockEs($hits), $this->mockEmbedder(), $this->mockLlm($answer)))
+            ->ask($this->collection->load('searchIndex'), 'q')['sources'], 'resource_id');
+
+        $this->assertEqualsCanonicalizing([$this->resource->id, $other->id],
+            $ask('With beeswax (North Light: Lamp Care Guide, page 2). Forty lamps (North Light Workshop Order – Forty Aurelia Lamps).'));
+        // "North Light: Lamp" alone could be two of them: only the one in full
+        $this->assertSame([$other->id], $ask('See North Light: Lamp papers and North Light Workshop Order – Forty Aurelia Lamps.'));
+    }
+
+    private function sibling(string $name): Resource
+    {
+        return Resource::factory()->create(['collection_id' => $this->collection->id, 'name' => $name,
+            'organization_id' => $this->resource->organization_id, 'user_owner_id' => $this->resource->user_owner_id,
+            'state' => ResourceState::LIVE->value]);
     }
 }

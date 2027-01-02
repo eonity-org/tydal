@@ -106,7 +106,38 @@ async function request<T = unknown>(
   return { data: parsed as T };
 }
 
+/**
+ * A file of a resource, by the address the API gives (/storage/…), as the
+ * caller. Always asked of TYDAL's own address (config.baseUrl), so the token
+ * goes nowhere else. Null when it is larger than `maxBytes`.
+ */
+async function getFile(address: string, maxBytes: number): Promise<{ data: Buffer; mimeType: string } | null> {
+  const base = new URL(config.baseUrl);
+  const file = new URL(address, base);
+  if (!file.pathname.startsWith('/storage/')) return null;
+
+  const res = await fetch(`${base.origin}${file.pathname}`, {
+    headers: {
+      Authorization: `Bearer ${config.token}`,
+      'X-Organization-ID': config.orgId,
+    },
+  });
+  if (!res.ok) {
+    await res.body?.cancel();
+    throw new TydalApiError(`The file could not be opened (${res.status})`, res.status);
+  }
+  if (Number(res.headers.get('content-length') ?? 0) > maxBytes) {
+    await res.body?.cancel();
+    return null;
+  }
+  const data = Buffer.from(await res.arrayBuffer());
+  if (data.length > maxBytes) return null;
+
+  return { data, mimeType: (res.headers.get('content-type') ?? '').split(';')[0].trim() };
+}
+
 export const client = {
+  getFile,
   get: (path: string, opts?: Params): Promise<Res> => request('GET', path, undefined, opts?.params),
   post: (path: string, body?: unknown): Promise<Res> => request('POST', path, body),
   put: (path: string, body?: unknown): Promise<Res> => request('PUT', path, body),

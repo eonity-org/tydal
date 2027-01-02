@@ -135,8 +135,8 @@ directly, so check the batch afterwards.
 
 ## Editing a resource
 
-Open a resource and click **Edit**. Editors can edit the resources they
-uploaded; administrators and owners can edit any resource.
+Open a resource and click **Edit**. Editors, administrators and owners can
+edit any resource of the organization.
 
 ![Editing a resource](images/03-resource-edit.png)
 

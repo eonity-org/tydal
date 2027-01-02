@@ -14,7 +14,7 @@ import {
   aityStaleStyle,
   isAityStaleInFlight,
 } from '../theme/aityStates'
-import { resolveStorageUrl } from '../utils/storageUrl'
+import { resourcePreviewUrl } from '../utils/resourcePreview'
 import AssetPreview from './ui/AssetPreview'
 import { CARD_SHADOW } from '../contexts/ThemeContext'
 
@@ -92,37 +92,6 @@ function ResourceCard(props: ResourceCardProps) {
   // Below lg, 'thumbnail' (256x144) is sufficient and saves bandwidth.
   const isWideCard = useMediaQuery(theme.breakpoints.up('lg'))
 
-  // Get preview URL — variant chosen once per render, not per-call
-  const getPreviewUrl = (): string => {
-    const variant = isWideCard ? 'small' : 'thumbnail'
-
-    // PRIORITY 1: Rendered preview image for PDF/audio snapshot files (SystemFile)
-    // This must be checked first because when a PDF is starred as the snapshot,
-    // conversion_urls only contains the PDF URL which can't be displayed in <img>
-    if (resource.preview_snapshot_url) {
-      return resolveStorageUrl(resource.preview_snapshot_url)
-    }
-
-    // PRIORITY 2: MediaLibrary conversion variants (images only)
-    const conversionUrls = (resource as any).snapshot_file?.conversion_urls
-    if (conversionUrls) {
-      const sized = conversionUrls[variant as keyof typeof conversionUrls]
-      if (sized) return resolveStorageUrl(sized)
-    }
-
-    // PRIORITY 3: Fallback to original conversion URL for images without sized variants
-    if (conversionUrls?.original) {
-      return resolveStorageUrl(conversionUrls.original)
-    }
-
-    // PRIORITY 4: Last resort - snapshot_file direct URL
-    if ((resource as any).snapshot_file?.url) {
-      return resolveStorageUrl((resource as any).snapshot_file.url)
-    }
-
-    return ''
-  }
-
   // Get resource name (filename)
   const getName = (): string => {
     if (resource.name) return resource.name
@@ -192,7 +161,7 @@ function ResourceCard(props: ResourceCardProps) {
     return !!resource.metadata?.lomes && Object.keys(resource.metadata.lomes).length > 0
   }
 
-  const previewUrl = getPreviewUrl()
+  const previewUrl = resourcePreviewUrl(resource, isWideCard ? 'small' : 'thumbnail')
 
   return (
     <Card

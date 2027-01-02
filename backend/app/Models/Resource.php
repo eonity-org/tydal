@@ -165,6 +165,12 @@ class Resource extends Model implements HasMedia
 
     protected $appends = ['preview_snapshot_url'];
 
+    /**
+     * Never in an answer unless it asks for them: the vector is for the search
+     * index, and the raw document data only for the Debug tab (ResourceController::show).
+     */
+    protected $hidden = ['embedding', 'embedding_updated_at', 'promoted_file_metadata'];
+
     protected $casts = [
         'type' => ResourceType::class,
         'state' => ResourceState::class,
@@ -373,7 +379,7 @@ class Resource extends Model implements HasMedia
 
         static::deleting(function ($resource) {
             if ($resource->isForceDeleting()) {
-                DeleteResourceFromElasticsearch::dispatchSync($resource->id);
+                DeleteResourceFromElasticsearch::dispatchSync($resource->id, forGood: true);
             }
         });
 

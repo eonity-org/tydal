@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   Alert,
   Box,
@@ -27,7 +27,7 @@ import { useBasket } from '../contexts/BasketContext'
 import { usePermissions } from '../hooks/usePermissions'
 import resourceService, { type ResourceData } from '../api/resourceService'
 import workspaceService from '../api/workspaceService'
-import { resolveStorageUrl } from '../utils/storageUrl'
+import { resourcePreviewUrl } from '../utils/resourcePreview'
 import { getApiError } from '../utils/apiError'
 import { shortId } from '../utils/shortId'
 
@@ -102,13 +102,6 @@ function BasketPage() {
     // re-fetch the other 199. `reload` is the explicit refetch signal.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, reload])
-
-  const previewUrl = useCallback((resource: ResourceData): string => {
-    const snap = (resource as unknown as { snapshot_file?: { conversion_urls?: Record<string, string>; url?: string } }).snapshot_file
-    const urls = snap?.conversion_urls
-    if (urls) return resolveStorageUrl(urls.thumbnail || urls.small || urls.original || snap?.url || '')
-    return resolveStorageUrl(snap?.url || '')
-  }, [])
 
   /**
    * Graduate the basket into a real workspace: the personal, ephemeral set
@@ -247,10 +240,10 @@ function BasketPage() {
                         </Stack>
 
                         <Box sx={{ width: '100%', paddingTop: '56.25%', position: 'relative', bgcolor: 'grey.100', borderRadius: 1, overflow: 'hidden', outline: '1px solid', outlineColor: 'grey.300' }}>
-                          {previewUrl(resource) ? (
+                          {resourcePreviewUrl(resource) ? (
                             <Box
                               component="img"
-                              src={previewUrl(resource)}
+                              src={resourcePreviewUrl(resource)}
                               alt={resource.name}
                               sx={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', objectFit: 'contain' }}
                             />

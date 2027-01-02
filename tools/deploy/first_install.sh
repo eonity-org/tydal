@@ -175,7 +175,6 @@ if [ "$TYDAL_INFRA_MODE" = "shared" ]; then
 fi
 
 artisan migrate:fresh
-artisan storage:link
 artisan db:seed --class=CollectionSchemaSeeder
 
 # --- which starter collection(s) to seed ---

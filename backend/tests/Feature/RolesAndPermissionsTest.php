@@ -259,7 +259,7 @@ class RolesAndPermissionsTest extends TestCase
             ->assertStatus(200);
     }
 
-    public function test_an_editor_may_not_edit_a_colleagues_resource(): void
+    public function test_an_editor_may_edit_but_not_delete_a_colleagues_resource(): void
     {
         $organization = $this->organization();
         [$colleague] = $this->member($organization, OrganizationRole::ADMIN);
@@ -273,7 +273,29 @@ class RolesAndPermissionsTest extends TestCase
         ]);
 
         $this->withToken($token)
-            ->putJson("/api/v1/resources/{$resource->id}", ['name' => 'Not mine to touch'])
+            ->putJson("/api/v1/resources/{$resource->id}", ['name' => 'Corrected by the editor'])
+            ->assertStatus(200);
+
+        $this->withToken($token)
+            ->deleteJson("/api/v1/resources/{$resource->id}")
+            ->assertStatus(403);
+    }
+
+    public function test_a_viewer_may_not_edit_a_resource(): void
+    {
+        $organization = $this->organization();
+        [$colleague] = $this->member($organization, OrganizationRole::EDITOR);
+        [, $token] = $this->member($organization, OrganizationRole::VIEWER);
+
+        $collection = $this->collectionFor($organization, $colleague);
+        $resource = Resource::factory()->forCollection($collection->id)->create([
+            'organization_id' => $organization->id,
+            'user_owner_id' => $colleague->id,
+            'state' => ResourceState::LIVE->value,
+        ]);
+
+        $this->withToken($token)
+            ->putJson("/api/v1/resources/{$resource->id}", ['name' => 'Read only'])
             ->assertStatus(403);
     }
 

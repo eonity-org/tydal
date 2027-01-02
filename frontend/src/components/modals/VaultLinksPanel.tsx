@@ -326,6 +326,11 @@ function LinksTable({ links, copiedHash, onCopy, onShare }: LinksTableProps) {
                   {link.is_expired && (
                     <Chip label="Expired" size="small" color="warning" sx={{ fontSize: '0.75rem', height: 18 }} />
                   )}
+                  {link.needs_key && (
+                    <Tooltip title="The vault is private: this address opens only with a vault key or as a signed link">
+                      <Chip label="Needs a key" size="small" sx={{ fontSize: '0.75rem', height: 18 }} />
+                    </Tooltip>
+                  )}
                 </Stack>
               </TableCell>
               <TableCell sx={{ py: 0.75 }}>

@@ -71,13 +71,12 @@ return [
     | Symbolic Links
     |--------------------------------------------------------------------------
     |
-    | Here you may configure the symbolic links that will be created when the
-    | `storage:link` Artisan command is executed. The array keys should be
-    | the locations of the links and the values should be their targets.
+    | None, on purpose: public/storage used to point at storage/app/public, so
+    | anyone with a file's address could open it, for ever. GET /storage/… is a
+    | route now (StorageController), which asks who is asking. A link left from
+    | before must go: the web server would serve the files before Laravel does.
     |
     */
 
-    'links' => [
-        public_path('storage') => storage_path('app/public'),
-    ],
+    'links' => [],
 ];

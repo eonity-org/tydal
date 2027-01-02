@@ -18,6 +18,7 @@ use App\Models\Vault;
 use App\Models\VaultKey;
 use App\Models\VaultLink;
 use App\Models\Workspace;
+use App\Services\ElasticsearchService;
 use App\Services\VaultLinkService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -25,6 +26,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
+use Tests\Support\IndexedWorkspaces;
 use Tests\TestCase;
 
 /**
@@ -122,6 +124,17 @@ class VaultIngestOpsTest extends TestCase
     // =========================================================================
     // ingest
     // =========================================================================
+
+    public function test_the_search_knows_the_workspace_of_what_was_just_ingested(): void
+    {
+        $search = new IndexedWorkspaces;
+        $this->instance(ElasticsearchService::class, $search);
+        $this->freezeSecond(); // all of it within one second, as on a quick machine
+
+        $hash = $this->ingest($this->writeKey())->assertStatus(200)->json('result.hash');
+
+        $this->assertSame([$this->submissions->id], $search->last(VaultLink::where('hash', $hash)->value('resource_id')));
+    }
 
     public function test_ingest_maps_the_metadata_document_onto_the_resource(): void
     {

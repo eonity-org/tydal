@@ -388,15 +388,10 @@ class VaultLinkService
             return null;
         }
 
-        // Legacy CDN semantics — the hash alone is the whole credential —
-        // survive only for `delivery` vaults, which predate the publish gate.
-        // Projection purposes answer to the publish gate here exactly as they
-        // do on /h/ and /v/ (buildUrl only ever advertises them there); without
-        // this, an unpublished gallery's works would be one flat URL away from
-        // anyone who saw a link hash, key or no key.
-        $requirePublished = ! $link->vault->isDelivery();
-
-        if (! $this->passesVaultPolicy($link->vault, $clientIp, $requirePublished, $vaultKey, $grant, $link)) {
+        // The same gate as /h/ and /v/, for every purpose: the address alone
+        // opens a file of a public vault; a private one takes a key or a
+        // signed grant.
+        if (! $this->passesVaultPolicy($link->vault, $clientIp, true, $vaultKey, $grant, $link)) {
             return null;
         }
 
@@ -451,6 +446,11 @@ class VaultLinkService
         }
 
         $this->markCredential($vault, $vaultKey, $grant, $link);
+
+        // In the trash, its resource is gone for whoever comes from outside.
+        if ($link->resource === null) {
+            return null;
+        }
 
         return $this->validateLink($link) ? $link : null;
     }
@@ -907,6 +907,8 @@ class VaultLinkService
             'download_url' => $vault->is_downloadable ? $url.'/download' : null,
             'expires_at' => $link->expires_at?->toIso8601String(),
             'is_expired' => $link->isExpired(),
+            // a private vault's address opens only with a key or a signed grant
+            'needs_key' => ! $vault->isOpen(),
         ];
     }
 }

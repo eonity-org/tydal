@@ -78,6 +78,9 @@ class SystemFile extends Model
         'applied_by_aity',
     ];
 
+    /** Where the server keeps it. */
+    protected $hidden = ['disk', 'path'];
+
     protected $casts = [
         'purpose' => SystemFilePurpose::class,
         'metadata' => 'array',

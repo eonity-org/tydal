@@ -108,6 +108,9 @@ class File extends Model
 
     protected $appends = ['url', 'conversion_urls'];
 
+    /** Where the server keeps it: people get `url`. */
+    protected $hidden = ['disk', 'path'];
+
     protected function url(): Attribute
     {
         return Attribute::make(
@@ -323,6 +326,34 @@ class File extends Model
     public function isAudio(): bool
     {
         return str_starts_with($this->mime_type, 'audio/');
+    }
+
+    /**
+     * Word, Excel, PowerPoint and their open formats: what the document
+     * converter turns into a PDF.
+     */
+    public function isOfficeDocument(): bool
+    {
+        $mime = (string) $this->mime_type;
+
+        return str_starts_with($mime, 'application/vnd.openxmlformats-officedocument.')
+            || str_starts_with($mime, 'application/vnd.oasis.opendocument.')
+            || in_array($mime, [
+                'application/msword', 'application/vnd.ms-excel', 'application/vnd.ms-powerpoint',
+                'application/rtf', 'text/rtf',
+            ], true);
+    }
+
+    /** Its picture is made by ExtractEmbeddedPreview (an image is its own). */
+    public function hasRenderedPreview(): bool
+    {
+        return $this->mime_type === 'application/pdf' || $this->isAudio() || $this->rendersPreviewInQueue();
+    }
+
+    /** Seconds, not moments: left to the queue worker, never inside a request. */
+    public function rendersPreviewInQueue(): bool
+    {
+        return $this->isVideo() || $this->isOfficeDocument();
     }
 
     /**

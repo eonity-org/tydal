@@ -95,3 +95,21 @@ export function assignableRoles(user?: User | null): readonly OrgRole[] {
       return []
   }
 }
+
+/**
+ * May change (`resources.update`) or delete (`resources.delete`) this resource:
+ * the role allows it, and to delete it must be theirs or they administer the
+ * organization. Mirrors ResourcePolicy, so nobody is offered an edit the server refuses.
+ */
+export function canChangeResource(
+  user: User | null | undefined,
+  ability: 'resources.update' | 'resources.delete',
+  resource?: { user_owner_id?: string | null } | null,
+): boolean {
+  if (isPlatformAdmin(user)) return true
+  if (!resource || !can(user, ability)) return false
+  if (ability === 'resources.update') return true
+  return resource.user_owner_id === undefined
+    || String(resource.user_owner_id) === String(user?.id)
+    || canManageOrg(user)
+}

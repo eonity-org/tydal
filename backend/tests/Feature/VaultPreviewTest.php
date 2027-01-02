@@ -147,6 +147,20 @@ class VaultPreviewTest extends TestCase
         $this->assertSame('snapshot-image-bytes', $response->streamedContent());
     }
 
+    /** Starred documents and videos: their picture, not the file; that one only when asked for by name. */
+    public function test_preview_of_a_document_is_its_picture(): void
+    {
+        $this->makeVault();
+        $resource = $this->addResource('Workshop Order');
+        $this->addSnapshotFile($resource, 'files/order.docx')->update(['mime_type' => 'application/msword']);
+        $this->addPreviewSystemFile($resource);
+        $this->mintIndex();
+
+        $response = $this->get('/v/acme/my-vault/workshop-order/preview')->assertOk()->assertHeader('Content-Type', 'image/png');
+        $this->assertSame('rendered-first-page', $response->streamedContent());
+        $this->get('/v/acme/my-vault/workshop-order/preview?rendition=original')->assertOk()->assertHeader('Content-Type', 'application/msword');
+    }
+
     public function test_preview_falls_back_to_rendered_system_file(): void
     {
         $vault = $this->makeVault();

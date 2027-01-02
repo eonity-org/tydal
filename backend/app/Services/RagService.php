@@ -63,6 +63,7 @@ PROMPT;
             $k,
             $collection->organization->aityRagMinScore()
         );
+        $hits = $this->onlyLive($hits);
 
         if (empty($hits)) {
             return [
@@ -72,7 +73,7 @@ PROMPT;
         }
 
         // 3a. Guarantee every resource's meta chunk is present regardless of k-NN ranking
-        $metaChunks = $this->es->fetchMetaChunksForCollection($chunksIndex, $collection->id);
+        $metaChunks = $this->onlyLive($this->es->fetchMetaChunksForCollection($chunksIndex, $collection->id));
         $hits = $this->mergeMetaChunks($metaChunks, $hits);
 
         // 3b. Load resource names for citations (single query)
@@ -112,6 +113,20 @@ PROMPT;
         );
 
         return ['answer' => $answer, 'sources' => $sources, 'context_truncated' => $contextTruncated];
+    }
+
+    /**
+     * Drop the chunks of resources that aren't live any more (archived, in the
+     * trash or gone): the chunks index knows the collection, not the state.
+     */
+    private function onlyLive(array $chunks): array
+    {
+        $live = Resource::whereIn('id', array_unique(array_column($chunks, 'resource_id')))
+            ->where('state', ResourceState::LIVE->value)
+            ->pluck('id')
+            ->flip();
+
+        return array_values(array_filter($chunks, fn ($chunk) => $live->has($chunk['resource_id'])));
     }
 
     /**
@@ -279,6 +294,39 @@ PROMPT;
         return array_merge($novel, $knnHits);
     }
 
+    /**
+     * Whether the answer names a resource by the start of its name, as models do
+     * with long ones ("Lamp Care Guide" for "Lamp Care Guide for Hand-Blown
+     * Glass"): three words or more, that begin no other resource's name.
+     */
+    private function namesInShort(string $answer, string $resourceId, $resourceNames): bool
+    {
+        $words = fn (string $text): array => preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower($text), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        $said = ' '.implode(' ', $words($answer)).' ';
+        $name = $words((string) $resourceNames[$resourceId]);
+
+        // As far as another resource's name begins the same way, it could be either.
+        $shared = 0;
+        foreach ($resourceNames as $rid => $other) {
+            if ((string) $rid === $resourceId) {
+                continue;
+            }
+            $same = 0;
+            foreach ($words((string) $other) as $i => $word) {
+                if (($name[$i] ?? null) !== $word) {
+                    break;
+                }
+                $same++;
+            }
+            $shared = max($shared, $same);
+        }
+
+        $needed = max(3, $shared + 1);
+
+        return count($name) >= $needed
+            && str_contains($said, ' '.implode(' ', array_slice($name, 0, $needed)).' ');
+    }
+
     private function buildSources(array $hits, $resourceNames, string $answer = ''): array
     {
         // ── Tier 1: text-chunk citations (k-NN ranked, page-level) ──────────────
@@ -315,7 +363,9 @@ PROMPT;
 
         if ($answer) {
             foreach ($resourceNames as $rid => $name) {
-                if ($name && mb_strlen($name) > 2 && mb_stripos($answer, $name) !== false) {
+                $named = $name && mb_strlen($name) > 2 && (mb_stripos($answer, $name) !== false
+                    || (isset($textSources[$rid]) && $this->namesInShort($answer, (string) $rid, $resourceNames)));
+                if ($named) {
                     $metaFileId = '';
                     foreach ($hits as $hit) {
                         if ($hit['resource_id'] === $rid && str_starts_with($hit['chunk_id'], 'meta-')) {

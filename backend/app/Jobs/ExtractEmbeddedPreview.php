@@ -9,10 +9,14 @@ use App\Models\SystemFile;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Symfony\Component\Process\Exception\ProcessTimedOutException;
+use Symfony\Component\Process\Process;
 
 /**
  * Extracts an embedded preview image from a source file and stores it
@@ -21,8 +25,11 @@ use Illuminate\Support\Facades\Storage;
  *
  * Supports:
  * - Audio files: extracts APIC album art from ID3v2 tags via getid3
- * - PDF files:   renders first page via pdftoppm / convert (ImageMagick) / ffmpeg
+ * - PDF files:   renders first page via pdftoppm / gs (Ghostscript) / convert (ImageMagick) / ffmpeg
  *                (skips gracefully if no rendering tool is installed)
+ * - Word, Excel, PowerPoint and open formats: the document converter
+ *   (tydal.document_converter) makes a PDF of the first page, then as a PDF
+ * - Video files: a frame of the first seconds, via ffmpeg
  *
  * Skips when a different (image) file is already the snapshot.
  */
@@ -32,9 +39,18 @@ class ExtractEmbeddedPreview implements ShouldQueue
 
     public int $tries = 1;
 
-    public int $timeout = 60;
+    public int $timeout = 120;
 
     public function __construct(private readonly string $fileId) {}
+
+    /**
+     * Make a file's preview: at once when it is quick, so the answer to the
+     * request carries it; in the queue for documents and videos.
+     */
+    public static function render(File $file): void
+    {
+        $file->rendersPreviewInQueue() ? self::dispatch($file->id) : self::dispatchSync($file->id);
+    }
 
     // =========================================================================
 
@@ -56,6 +72,14 @@ class ExtractEmbeddedPreview implements ShouldQueue
             ->exists();
 
         if ($hasOtherSnapshot) {
+            return;
+        }
+
+        // Asked for twice (the upload and the text extraction both do): once is enough.
+        if ($file->rendersPreviewInQueue() && SystemFile::where('source_file_id', $file->id)
+            ->where('purpose', SystemFilePurpose::PREVIEW_SNAPSHOT->value)
+            ->where('is_active', true)
+            ->exists()) {
             return;
         }
 
@@ -82,6 +106,93 @@ class ExtractEmbeddedPreview implements ShouldQueue
         if ($file->mime_type === 'application/pdf') {
             return $this->extractPdfFirstPage($file);
         }
+
+        if ($file->isOfficeDocument()) {
+            return $this->extractOfficeFirstPage($file);
+        }
+
+        if ($file->isVideo()) {
+            return $this->extractVideoFrame($file);
+        }
+
+        return [null, null];
+    }
+
+    // =========================================================================
+    // OFFICE DOCUMENTS: the converter's PDF of the first page
+    // =========================================================================
+
+    /** @return array{0: string|null, 1: string|null} */
+    private function extractOfficeFirstPage(File $file): array
+    {
+        $converter = rtrim((string) config('tydal.document_converter.url'), '/');
+        $absolutePath = $this->absolutePath($file);
+        if ($converter === '' || ! $absolutePath || ! file_exists($absolutePath)) {
+            return [null, null];
+        }
+
+        $pdf = tempnam(sys_get_temp_dir(), 'tydal_office_');
+
+        try {
+            // LibreOffice goes by the extension; the name itself says nothing to it.
+            $response = Http::timeout((int) config('tydal.document_converter.timeout'))
+                ->attach('files', fopen($absolutePath, 'r'), 'document.'.strtolower(pathinfo($file->path, PATHINFO_EXTENSION)))
+                ->post($converter.'/forms/libreoffice/convert', ['nativePageRanges' => '1']);
+
+            if (! $response->successful() || ! str_starts_with($response->body(), '%PDF')) {
+                Log::warning("ExtractEmbeddedPreview: the converter answered {$response->status()} for file {$file->id}");
+
+                return [null, null];
+            }
+            file_put_contents($pdf, $response->body());
+
+            return $this->renderPdf($pdf, $file);
+        } catch (ConnectionException $e) {
+            Log::warning("ExtractEmbeddedPreview: the converter could not be reached for file {$file->id}: ".$e->getMessage());
+
+            return [null, null];
+        } finally {
+            @unlink($pdf);
+        }
+    }
+
+    // =========================================================================
+    // VIDEO: a frame of the first seconds
+    // =========================================================================
+
+    /** @return array{0: string|null, 1: string|null} */
+    private function extractVideoFrame(File $file): array
+    {
+        $binary = $this->whichBinary('ffmpeg');
+        $absolutePath = $this->absolutePath($file);
+        if (! $binary || ! $absolutePath || ! file_exists($absolutePath)) {
+            return [null, null];
+        }
+
+        // Two seconds in (the very first frame is often black), or the first of a shorter video.
+        foreach (['2', '0'] as $second) {
+            $tmp = tempnam(sys_get_temp_dir(), 'tydal_video_').'.jpg';
+            try {
+                // "file" only: a playlist dressed as a video can't make the server call other addresses.
+                $process = new Process([
+                    $binary, '-nostdin', '-loglevel', 'error', '-protocol_whitelist', 'file',
+                    '-ss', $second, '-i', $absolutePath, '-frames:v', '1',
+                    '-vf', "scale='min(1280,iw)':-2", '-q:v', '3', '-y', $tmp,
+                ], timeout: 40);
+                $process->run();
+
+                if ($process->isSuccessful() && is_file($tmp) && ($data = file_get_contents($tmp))) {
+                    return [$data, 'image/jpeg'];
+                }
+            } catch (ProcessTimedOutException) {
+                break;
+            } finally {
+                @unlink($tmp);
+                @unlink(substr($tmp, 0, -4));
+            }
+        }
+
+        Log::warning("ExtractEmbeddedPreview: no frame could be taken from video {$file->id}");
 
         return [null, null];
     }
@@ -132,10 +243,21 @@ class ExtractEmbeddedPreview implements ShouldQueue
             return [null, null];
         }
 
+        return $this->renderPdf($absolutePath, $file);
+    }
+
+    /** @return array{0: string|null, 1: string|null} */
+    private function renderPdf(string $absolutePath, File $file): array
+    {
         // Try available rendering tools in preference order
         $data = $this->tryPdftoppm($absolutePath)
+            ?? $this->tryGhostscript($absolutePath)
             ?? $this->tryConvert($absolutePath)
             ?? $this->tryFfmpeg($absolutePath);
+
+        if (! $data) {
+            Log::warning("ExtractEmbeddedPreview: no tool could render the first page of file {$file->id} (pdftoppm, gs, convert, ffmpeg)");
+        }
 
         return $data ? [$data, 'image/jpeg'] : [null, null];
     }
@@ -172,6 +294,35 @@ class ExtractEmbeddedPreview implements ShouldQueue
         @unlink($tmp);
 
         return null;
+    }
+
+    /**
+     * Ghostscript itself: the usual PHP images have it, while their ImageMagick
+     * is forbidden to open PDFs (policy.xml). -dSAFER keeps the document from
+     * reading or writing other files.
+     */
+    private function tryGhostscript(string $path): ?string
+    {
+        $binary = $this->whichBinary('gs');
+        if (! $binary) {
+            return null;
+        }
+
+        $tmp = tempnam(sys_get_temp_dir(), 'tydal_pdf_');
+
+        $cmd = sprintf(
+            '%s -dSAFER -dBATCH -dNOPAUSE -dQUIET -dFirstPage=1 -dLastPage=1 -dUseCropBox -r150'
+            .' -dTextAlphaBits=4 -dGraphicsAlphaBits=4 -sDEVICE=jpeg -dJPEGQ=85 -sOutputFile=%s -f %s 2>/dev/null',
+            escapeshellarg($binary),
+            escapeshellarg($tmp),
+            escapeshellarg($path)
+        );
+        exec($cmd, $output, $code);
+
+        $data = $code === 0 ? (file_get_contents($tmp) ?: null) : null;
+        @unlink($tmp);
+
+        return $data;
     }
 
     private function tryConvert(string $path): ?string
