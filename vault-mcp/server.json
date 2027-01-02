@@ -1,0 +1,55 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.eonity-org/tydal-vault",
+  "title": "TYDAL Vault",
+  "description": "Read one Vault, a chosen selection of a TYDAL library; write to it only with a write key.",
+  "websiteUrl": "https://eonity.org/tydal/",
+  "repository": {
+    "url": "https://github.com/eonity-org/tydal",
+    "source": "github",
+    "subfolder": "vault-mcp"
+  },
+  "version": "1.1.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "registryBaseUrl": "https://registry.npmjs.org",
+      "identifier": "@tydal/vault-mcp",
+      "version": "1.1.0",
+      "runtimeHint": "npx",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "TYDAL_BASE_URL",
+          "description": "Address of your TYDAL, such as https://your-tydal.example",
+          "isRequired": true,
+          "isSecret": false,
+          "format": "string"
+        },
+        {
+          "name": "TYDAL_VAULT",
+          "description": "The Vault, as organization/vault, such as acme/press-kit",
+          "isRequired": true,
+          "isSecret": false,
+          "format": "string"
+        },
+        {
+          "name": "TYDAL_VAULT_KEY",
+          "description": "Read key, for private Vaults only",
+          "isRequired": false,
+          "isSecret": true,
+          "format": "string"
+        },
+        {
+          "name": "TYDAL_VAULT_WRITE_KEY",
+          "description": "Write key, only to let the assistant write to the Vault",
+          "isRequired": false,
+          "isSecret": true,
+          "format": "string"
+        }
+      ]
+    }
+  ]
+}
