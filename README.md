@@ -1,12 +1,20 @@
-# TYDAL
+# TYDAL Community Edition
 
 [![M8ven Score](https://m8ven.ai/badge/mcp/eonity-org-tydal-k38175?v=c3221ccf18992e12e86d8d53e6aeabb7)](https://m8ven.ai/mcp/eonity-org-tydal-k38175?s=readme)
 
-**TYDAL — the typed Digital Asset Layer**
+**Describe and share your collections.**
 
-TYDAL is an open-source Semantic Asset Platform for structuring, enriching and
-sharing digital resources through contextual Vaults for people, applications
-and AI agents.
+TYDAL Community Edition is a free, open-source digital asset library for
+images, documents, datasets and code. You define the fields that describe each
+kind of item; its AI proposes titles, descriptions and tags, and you approve
+them. Then you share chosen selections, called Vaults, with people,
+applications and AI assistants such as Claude.
+
+It runs on your own server with Docker, and is built first for photography
+collections, museums and archives.
+
+**[See what TYDAL does](https://eonity.org/tydal/)** ·
+[Install it](DEPLOYMENT.md) · [User guide](docs/user-guide/README.md)
 
 ## From files to structured resources
 
