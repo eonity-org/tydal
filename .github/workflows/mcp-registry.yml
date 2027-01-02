@@ -1,0 +1,66 @@
+name: MCP Registry
+
+# Lists one of TYDAL's MCP servers in the official MCP Registry (registry.modelcontextprotocol.io), by hand: Actions ›
+# MCP Registry › Run workflow. Publish its package on npm first: the registry looks there for its name ("mcpName").
+# Raise the version in package.json, server.json and src/index.ts together.
+# "check" goes through everything but the publishing.
+on:
+  workflow_dispatch:
+    inputs:
+      server:
+        description: Which server
+        required: true
+        type: choice
+        options: [org-mcp, vault-mcp]
+      publish:
+        description: What to do
+        type: choice
+        options: [check, publish]
+        default: check
+
+permissions:
+  contents: read
+
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # proves to the registry that this is eonity-org's repository; no secret is needed
+    env:
+      SERVER: ${{ inputs.server }}
+      MCP_PUBLISHER_VERSION: v1.8.63
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Check server.json against the package on npm
+        run: |
+          set -euo pipefail
+          version="$(jq -r .version "$SERVER/server.json")"
+          [ "$(jq -r .version "$SERVER/package.json")" = "$version" ] || { echo "package.json has another version"; exit 1; }
+          [ "$(jq -r '.packages[0].version' "$SERVER/server.json")" = "$version" ] || { echo "the package in server.json has another version"; exit 1; }
+          name="$(npm view "@tydal/$SERVER@$version" mcpName)"
+          [ -n "$name" ] && [ "$name" = "$(jq -r .name "$SERVER/server.json")" ] || { echo "npm has no $version with this name"; exit 1; }
+          cat "$SERVER/server.json"
+
+      - uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+
+      - name: Get the registry's publisher, checking its signature
+        run: |
+          set -euo pipefail
+          archive=mcp-publisher_linux_amd64.tar.gz
+          base="https://github.com/modelcontextprotocol/registry/releases/download/$MCP_PUBLISHER_VERSION"
+          curl --fail --location --silent --show-error --output "$archive" "$base/$archive"
+          curl --fail --location --silent --show-error --output "$archive.sigstore.json" "$base/$archive.sigstore.json"
+          cosign verify-blob --bundle "$archive.sigstore.json" \
+            --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/$MCP_PUBLISHER_VERSION" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com "$archive"
+          tar xzf "$archive" mcp-publisher
+
+      - run: ./mcp-publisher validate "$SERVER/server.json"
+
+      - name: Publish
+        if: inputs.publish == 'publish'
+        run: |
+          ./mcp-publisher login github-oidc
+          ./mcp-publisher publish "$SERVER/server.json"
