@@ -19,6 +19,9 @@ The connection is scoped to **one vault**. Published vaults connect keyless;
 private vaults need a read key; write ops need a **write** key (both minted in
 Platform Administration).
 
+The client can start the published package itself (Node.js 18 or later): `"command": "npx"` with
+`"args": ["-y", "@tydal/vault-mcp"]`. From a clone of the repository:
+
 ```jsonc
 // claude_desktop_config.json / .mcp.json
 {

@@ -31,6 +31,26 @@ Compatible with **Claude Desktop**, **Claude Code**, **Cursor**, and any other M
 
 ## Installation
 
+With Node.js 18 or later there is nothing to install: an MCP client can start the published package itself.
+
+```json
+{
+  "mcpServers": {
+    "tydal-org": {
+      "command": "npx",
+      "args": ["-y", "@tydal/org-mcp"],
+      "env": {
+        "TYDAL_BASE_URL": "https://your-tydal.example/api/v1",
+        "TYDAL_TOKEN": "your-personal-access-token",
+        "TYDAL_ORG_ID": "your-organisation-uuid"
+      }
+    }
+  }
+}
+```
+
+### From a clone of the repository
+
 `org-mcp` is a member of the root npm workspace (`tydal/package.json`). It's
 self-contained (plain `fetch`, no `@tydal/client` dependency) — the workspace
 install just links deps, no build ordering to worry about:
