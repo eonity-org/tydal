@@ -3,9 +3,31 @@
   "version": "1.2.0",
   "description": "TYDAL org-management MCP server — exposes workspace intelligence and asset management to AI agents via the Model Context Protocol",
   "license": "Apache-2.0",
+  "mcpName": "io.github.eonity-org/tydal-org",
+  "homepage": "https://eonity.org/tydal/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/eonity-org/tydal.git",
+    "directory": "org-mcp"
+  },
+  "keywords": [
+    "tydal",
+    "mcp",
+    "mcp-server",
+    "digital-asset-management",
+    "dam"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.map",
+    "!dist/integration.*"
+  ],
   "type": "module",
   "bin": {
-    "tydal-org-mcp": "./dist/index.js"
+    "tydal-org-mcp": "dist/index.js"
   },
   "scripts": {
     "build": "tsc",
@@ -13,7 +35,8 @@
     "dev": "node --import tsx/esm src/index.ts",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:integration": "node --import tsx/esm src/integration.ts"
+    "test:integration": "node --import tsx/esm src/integration.ts",
+    "prepublishOnly": "npm run build && npm test"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.0.0"
