@@ -1,0 +1,49 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.eonity-org/tydal-org",
+  "title": "TYDAL organization",
+  "description": "Search, describe and organize the digital asset library of an organization in TYDAL.",
+  "websiteUrl": "https://eonity.org/tydal/",
+  "repository": {
+    "url": "https://github.com/eonity-org/tydal",
+    "source": "github",
+    "subfolder": "org-mcp"
+  },
+  "version": "1.2.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "registryBaseUrl": "https://registry.npmjs.org",
+      "identifier": "@tydal/org-mcp",
+      "version": "1.2.0",
+      "runtimeHint": "npx",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "TYDAL_BASE_URL",
+          "description": "Address of your TYDAL's API, such as https://your-tydal.example/api/v1",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "string",
+          "default": "http://localhost:8000/api/v1"
+        },
+        {
+          "name": "TYDAL_TOKEN",
+          "description": "Your personal access token in TYDAL",
+          "isRequired": true,
+          "isSecret": true,
+          "format": "string"
+        },
+        {
+          "name": "TYDAL_ORG_ID",
+          "description": "The organization's identifier (UUID)",
+          "isRequired": true,
+          "isSecret": false,
+          "format": "string"
+        }
+      ]
+    }
+  ]
+}
