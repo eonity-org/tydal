@@ -14,8 +14,9 @@ Compatible with **Claude Desktop**, **Claude Code**, **Cursor**, and any other M
 | `list_workspaces` | read | List workspaces in the organisation |
 | `browse_workspace` | read | Page through resources with facet filters |
 | `search_workspace` | read | Hybrid semantic + keyword search within a workspace |
-| `get_resource` | read | Full metadata for a resource in one call — files with direct URLs, tags, slug, inlined Vault links, chunk/embedding availability |
+| `get_resource` | read | Full metadata for a resource in one call — files with their addresses (they open only for people signed in), tags, slug, inlined Vault links, chunk/embedding availability |
 | `list_resource_chunks` | read | Raw extracted text in reading order, with page numbers — not synthesized |
+| `read_image` | read | The picture itself, as an image the model sees: a photo or the first page of a PDF, in the largest size that fits |
 | `get_vault_links` | read | Public Vault URLs for a resource and its files (standalone, if you don't need the rest of `get_resource`) |
 | `ask_workspace` | read | RAG question-answering over indexed documents |
 | `ask_vault` | read | AITY's vault-aware RAG: retrieval through the vault's own tier-gated operations (semantic chunks + identity cards + graph neighbors), resource-level citations |

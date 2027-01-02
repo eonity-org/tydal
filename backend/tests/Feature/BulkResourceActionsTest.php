@@ -269,8 +269,7 @@ class BulkResourceActionsTest extends TestCase
 
     /**
      * The acting user is an org admin (see setUp), and administrators may act
-     * on anything in their organization — authorship protects a resource from
-     * peers, not from the people who run the organization.
+     * on anything in their organization.
      */
     public function test_bulk_state_covers_resources_an_admin_does_not_own(): void
     {
@@ -295,8 +294,8 @@ class BulkResourceActionsTest extends TestCase
         $this->assertEquals(ResourceState::LIVE, $theirs->fresh()->state);
     }
 
-    /** An editor's reach stops at their own work — the other half of that rule. */
-    public function test_bulk_state_skips_resources_an_editor_does_not_own(): void
+    /** Editors work on the whole library, not only on what they uploaded. */
+    public function test_bulk_state_covers_resources_an_editor_does_not_own(): void
     {
         $editor = User::factory()->create();
         $this->organization->users()->attach($editor->id, ['role' => 'editor']);
@@ -320,13 +319,10 @@ class BulkResourceActionsTest extends TestCase
                 'state' => 'live',
             ])
             ->assertStatus(200)
-            ->assertJson([
-                'applied' => 1,
-                'skipped' => [['id' => $theirs->id, 'reason' => 'forbidden']],
-            ]);
+            ->assertJson(['applied' => 2, 'skipped' => []]);
 
         $this->assertEquals(ResourceState::LIVE, $mine->fresh()->state);
-        $this->assertEquals(ResourceState::DRAFT, $theirs->fresh()->state);
+        $this->assertEquals(ResourceState::LIVE, $theirs->fresh()->state);
     }
 
     /**

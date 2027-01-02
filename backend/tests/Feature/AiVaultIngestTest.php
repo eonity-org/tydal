@@ -13,10 +13,12 @@ use App\Models\Vault;
 use App\Models\VaultKey;
 use App\Models\VaultLink;
 use App\Models\Workspace;
+use App\Services\ElasticsearchService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
+use Tests\Support\IndexedWorkspaces;
 use Tests\TestCase;
 
 /**
@@ -126,6 +128,17 @@ class AiVaultIngestTest extends TestCase
     // =========================================================================
     // Happy path
     // =========================================================================
+
+    public function test_the_search_knows_the_workspace_of_what_was_just_ingested(): void
+    {
+        $search = new IndexedWorkspaces;
+        $this->instance(ElasticsearchService::class, $search);
+        $this->freezeSecond(); // all of it within one second, as on a quick machine
+
+        $hash = $this->ingest($this->writeKey())->assertStatus(200)->json('result.hash');
+
+        $this->assertSame([$this->target->id], $search->last(VaultLink::where('hash', $hash)->value('resource_id')));
+    }
 
     public function test_ingest_materializes_an_output_resource_and_audits(): void
     {

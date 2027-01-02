@@ -12,6 +12,7 @@ use App\Jobs\IndexResourceToElasticsearch;
 use App\Models\File;
 use App\Models\FileChunk;
 use App\Models\Resource;
+use App\Models\SemanticTag;
 use App\Models\SystemFile;
 use App\Repositories\Interfaces\ResourceRepositoryInterface;
 use App\Services\Interfaces\ResourceServiceInterface;
@@ -450,9 +451,12 @@ class ResourceService implements ResourceServiceInterface
     /**
      * Permanently remove a resource: files, media, storage folder, and DB record.
      * Must be called instead of plain forceDelete() to avoid orphaned files on disk.
+     * The tags Aity made that only this resource had go with it: their descriptions
+     * are written from its text.
      */
     public function permanentlyDelete(Resource $resource): void
     {
+        $tagIds = $resource->semanticTags()->pluck('semantic_tags.id')->all();
         $resource->files()->delete();
         $resource->clearMediaCollection('files');
         // Public disk: Spatie MediaLibrary uploads
@@ -461,6 +465,7 @@ class ResourceService implements ResourceServiceInterface
         // Local disk: AITY suggestion archives ({resourceId}/archives/*.json)
         Storage::disk('local')->deleteDirectory($resource->id);
         $resource->forceDelete();
+        SemanticTag::unusedFromAity()->whereIn('id', $tagIds)->delete();
     }
 
     /**
@@ -585,7 +590,7 @@ class ResourceService implements ResourceServiceInterface
         // If the newly canonical file is a PDF or audio type and the resource has no snapshot
         // yet, dispatch preview extraction. This handles files that were uploaded as non-canonical
         // (bypassing the ExtractFileText → ExtractEmbeddedPreview chain) and later promoted.
-        $needsExtraction = $file->isAudio() || $file->mime_type === 'application/pdf';
+        $needsExtraction = $file->hasRenderedPreview();
         $hasSnapshot = $resource->files()
             ->whereJsonContains('usage', 'snapshot')
             ->where('is_active', true)
@@ -595,7 +600,7 @@ class ResourceService implements ResourceServiceInterface
             // Mark the canonical PDF/audio as the snapshot immediately so the UI reflects it,
             // then dispatch preview extraction to render a PREVIEW_SNAPSHOT system file.
             $this->setSnapshot($resource, $file);
-            ExtractEmbeddedPreview::dispatchSync($file->id);
+            ExtractEmbeddedPreview::render($file);
         }
     }
 
@@ -693,7 +698,7 @@ class ResourceService implements ResourceServiceInterface
             if ($f->isImage()) {
                 return 0;
             }
-            if ($f->isAudio() || $f->mime_type === 'application/pdf') {
+            if ($f->hasRenderedPreview()) {
                 return 1;
             }
 
@@ -712,7 +717,7 @@ class ResourceService implements ResourceServiceInterface
      */
     private function renderPreviewIfMissing(Resource $resource, File $file): void
     {
-        if (! ($file->isAudio() || $file->mime_type === 'application/pdf')) {
+        if (! $file->hasRenderedPreview()) {
             return;
         }
 
@@ -725,7 +730,7 @@ class ResourceService implements ResourceServiceInterface
         // Re-render when there's no preview, or the existing one is for a different source file
         // so the thumbnail matches the file that is actually starred.
         if (! $activePreview || (string) $activePreview->source_file_id !== (string) $file->id) {
-            ExtractEmbeddedPreview::dispatchSync($file->id);
+            ExtractEmbeddedPreview::render($file);
         }
     }
 

@@ -23,7 +23,7 @@ import Header from '../components/layout/Header'
 import NarrowDivider from '../components/ui/NarrowDivider'
 import SegmentedChoice from '../components/ui/SegmentedChoice'
 import resourceService, { type ResourceData } from '../api/resourceService'
-import { resolveStorageUrl } from '../utils/storageUrl'
+import { resourcePreviewUrl } from '../utils/resourcePreview'
 import { shortId } from '../utils/shortId'
 import { usePermissions } from '../hooks/usePermissions'
 import { getApiError } from '../utils/apiError'
@@ -209,13 +209,6 @@ function ArchivedPage() {
     return new Date(iso).toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
   }
 
-  const getPreviewUrl = (resource: ResourceData): string => {
-    const snap = (resource as any).snapshot_file
-    const urls = snap?.conversion_urls
-    if (urls) return resolveStorageUrl(urls.thumbnail || urls.small || urls.original || snap?.url || '')
-    return resolveStorageUrl(snap?.url || '')
-  }
-
   const SORTS: { key: SortKey; label: string }[] = [
     { key: 'archived_at', label: 'Date' },
     { key: 'name',       label: 'Name' },
@@ -308,7 +301,7 @@ function ArchivedPage() {
                   <Grid container spacing={3} justifyContent="center">
                     {resources.map((resource) => {
                       const isActing = actionLoading === resource.id
-                      const previewUrl = getPreviewUrl(resource)
+                      const previewUrl = resourcePreviewUrl(resource)
                       return (
                         <Grid item xs={12} sm={6} md={4} lg={4} xl={3} key={resource.id}>
                           <Box

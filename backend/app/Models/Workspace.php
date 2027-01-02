@@ -75,6 +75,12 @@ class Workspace extends Model
         'auto_approve_reviewed_at',
     ];
 
+    /**
+     * The log of an Aity batch names every resource in it, and a resource's answer
+     * carries its workspaces: only the list of batches gives it (aityBatches).
+     */
+    protected $hidden = ['auto_approve_log'];
+
     protected $casts = [
         'is_active' => 'boolean',
         'is_default' => 'boolean',

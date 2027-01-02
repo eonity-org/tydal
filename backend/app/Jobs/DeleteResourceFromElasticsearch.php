@@ -17,11 +17,16 @@ class DeleteResourceFromElasticsearch implements ShouldQueue
 
     public int $backoff = 10;
 
-    public function __construct(private readonly string $resourceId) {}
+    /** @param  bool  $forGood  the resource itself is going: its text goes too */
+    public function __construct(private readonly string $resourceId, private readonly bool $forGood = false) {}
 
     public function handle(ElasticsearchService $es): void
     {
         $es->deleteResource($this->resourceId);
         $es->removeResourceFromVaultIndexes($this->resourceId);
+
+        if ($this->forGood) {
+            $es->deleteResourceChunks($this->resourceId);
+        }
     }
 }

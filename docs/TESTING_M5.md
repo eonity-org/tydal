@@ -60,8 +60,8 @@ Login: `superadmin@tydal.test` / the `TYDAL_SUPERADMIN_PASSWORD` in
 ## 2 · CDN (delivery vault) — the classic file links
 
 1. SPA → Admin → **Vault Sharing** → create vault, purpose **delivery**,
-   attach the `field-docs` workspace (delivery vaults are hash-credential:
-   no publish flag needed — the link *is* the secret).
+   attach the `field-docs` workspace, and set its state to **Public** (the
+   address alone opens it; a private one needs a key or a signed link).
 2. Open your resource → **Vault tab** → links are minted lazily per
    (vault × workspace): copy the file URL (`/vault/{hash}`) and open it in a
    private browser window — the binary streams with no auth.

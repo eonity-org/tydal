@@ -1,7 +1,10 @@
 <?php
 
+use App\Http\Controllers\API\StorageController;
 use App\Http\Controllers\API\VaultNamespaceController;
 use App\Http\Controllers\API\VaultPublicController;
+use App\Http\Middleware\EnforceTokenAbilities;
+use App\Http\Middleware\SessionCookieAsBearer;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -16,6 +19,14 @@ use Illuminate\Support\Facades\Route;
 */
 
 Route::view('/', 'welcome');
+
+// A resource's files, for whoever may see it: TYDAL's screens (their session
+// cookie) and API tokens. No web session, so not the `web` group.
+Route::get('/storage/{path}', [StorageController::class, 'show'])
+    ->where('path', '.*')
+    ->withoutMiddleware('web')
+    ->middleware([SessionCookieAsBearer::class, EnforceTokenAbilities::class])
+    ->name('storage.show');
 
 // Public vault link access — no authentication required.
 // Flat form: delivery links (classic CDN).

@@ -28,6 +28,7 @@ import * as listWorkspaces           from './tools/list_workspaces.js';
 import * as browseWorkspace          from './tools/browse_workspace.js';
 import * as searchWorkspace          from './tools/search_workspace.js';
 import * as getResource              from './tools/get_resource.js';
+import * as readImage                from './tools/read_image.js';
 import * as listResourceChunks       from './tools/list_resource_chunks.js';
 import * as getVaultLinks              from './tools/get_vault_links.js';
 import * as askWorkspace             from './tools/ask_workspace.js';
@@ -46,6 +47,7 @@ const TOOLS = [
   browseWorkspace,
   searchWorkspace,
   getResource,
+  readImage,
   listResourceChunks,
   getVaultLinks,
   askWorkspace,
@@ -65,7 +67,7 @@ const toolHandlers = new Map(
 // ── Server setup ──────────────────────────────────────────────────────────────
 
 const server = new Server(
-  { name: 'tydal-mcp', version: '1.1.0' },
+  { name: 'tydal-mcp', version: '1.2.0' },
   { capabilities: { tools: {} } },
 );
 
@@ -86,6 +88,11 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
 
   const result  = await handler(args as Record<string, unknown>);
   const isError = typeof result === 'object' && result !== null && 'error' in result;
+  // Ready-made content (read_image): as it is.
+  if (typeof result === 'object' && result !== null && 'content' in result && Array.isArray(result.content)
+    && result.content[0]?.type === 'image') {
+    return { content: result.content };
+  }
 
   return {
     content: [{ type: 'text', text: JSON.stringify(result, null, 2) }],

@@ -287,7 +287,7 @@ class VaultLinkServiceTest extends TestCase
     {
         // One org across vault/workspace/resource — the boundary pins them.
         $org = Organization::factory()->create();
-        $vault = Vault::factory()->create(['allowed_ips' => null, 'organization_id' => $org->id]);
+        $vault = Vault::factory()->published()->create(['allowed_ips' => null, 'organization_id' => $org->id]);
         $ws = Workspace::factory()->create(['organization_id' => $org->id]);
         $res = Resource::factory()->create(['organization_id' => $org->id]);
 
@@ -311,7 +311,7 @@ class VaultLinkServiceTest extends TestCase
 
     public function test_resolve_hash_returns_null_for_expired_link(): void
     {
-        $vault = Vault::factory()->create();
+        $vault = Vault::factory()->published()->create();
         $ws = Workspace::factory()->create();
         $res = Resource::factory()->create();
 
@@ -356,7 +356,7 @@ class VaultLinkServiceTest extends TestCase
 
     public function test_resolve_hash_returns_null_when_ip_not_allowed(): void
     {
-        $vault = Vault::factory()->withAllowedIps(['10.0.0.1'])->create();
+        $vault = Vault::factory()->published()->withAllowedIps(['10.0.0.1'])->create();
         $ws = Workspace::factory()->create();
         $res = Resource::factory()->create();
 
@@ -379,7 +379,7 @@ class VaultLinkServiceTest extends TestCase
     public function test_resolve_hash_succeeds_when_ip_allowed(): void
     {
         $org = Organization::factory()->create();
-        $vault = Vault::factory()->withAllowedIps(['9.9.9.9'])->create(['organization_id' => $org->id]);
+        $vault = Vault::factory()->published()->withAllowedIps(['9.9.9.9'])->create(['organization_id' => $org->id]);
         $ws = Workspace::factory()->create(['organization_id' => $org->id]);
         $res = Resource::factory()->create(['organization_id' => $org->id]);
 

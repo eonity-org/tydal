@@ -215,6 +215,15 @@ class ResourceController extends Controller
             ->whereIn('auto_approve_status', ['pending', 'running'])
             ->exists());
 
+        // The Debug tab, for platform administrators, shows the record as it is stored.
+        if (Auth::user()?->is_superadmin) {
+            $resource->makeVisible('promoted_file_metadata');
+            $resource->files->each(function (File $file) {
+                $file->makeVisible(['disk', 'path']);
+                $file->latestTikaSystemFile?->makeVisible(['disk', 'path']);
+            });
+        }
+
         return response()->json([
             'success' => true,
             'data' => [
@@ -445,9 +454,9 @@ class ResourceController extends Controller
 
         if (! $fileRecord->isSnapshot()
             && ! $anotherSnapshotExists
-            && ($fileRecord->isImage() || $fileRecord->isAudio() || $fileRecord->mime_type === 'application/pdf')
+            && ($fileRecord->isImage() || $fileRecord->hasRenderedPreview())
         ) {
-            // Images are their own snapshot. PDF/audio get a temporary snapshot marker so the
+            // Images are their own snapshot. The others get a temporary snapshot marker so the
             // star appears right away; ExtractEmbeddedPreview below renders the JPEG preview.
             $fileRecord->update(['usage' => ['snapshot']]);
         }
@@ -458,9 +467,10 @@ class ResourceController extends Controller
         // preview_snapshot_url is in this response. In the parallel-upload race the guard inside
         // ExtractEmbeddedPreview makes the losers skip — ensureSnapshot re-renders the winner at
         // commit. ExtractFileText (dispatched async below) skips re-extraction because the
-        // SystemFile will already be active.
-        if ($fileRecord->isSnapshot() && ($fileRecord->isAudio() || $fileRecord->mime_type === 'application/pdf')) {
-            ExtractEmbeddedPreview::dispatchSync($fileRecord->id);
+        // SystemFile will already be active. Documents and videos render in the queue: their
+        // preview arrives a few seconds later.
+        if ($fileRecord->isSnapshot() && $fileRecord->hasRenderedPreview()) {
+            ExtractEmbeddedPreview::render($fileRecord);
             $resource->load(['previewSnapshotSystemFile']);
         }
 
@@ -601,11 +611,18 @@ class ResourceController extends Controller
                 ->where('role', FileRole::SUPPORTING->value)
                 ->where('id', '!=', $file->id)
                 ->update(['role' => FileRole::COMPONENT->value]);
-            $this->resourceService->recalculatePromotedMetadata($resource);
         }
 
         $file->delete();
+
+        // Without the file, so once it is gone: supporting files give no metadata.
+        if ($file->role !== FileRole::SUPPORTING) {
+            $this->resourceService->recalculatePromotedMetadata($resource);
+        }
         $resource->touch();
+        // Explicitly: within the second of the last change touch() changes
+        // nothing, and the search would keep the removed file's text.
+        IndexResourceToElasticsearch::dispatchSync($resource->id);
 
         return response()->json(['success' => true, 'message' => 'File removed successfully']);
     }
@@ -720,9 +737,10 @@ class ResourceController extends Controller
 
         // For non-image files (PDF, audio) run the preview extraction synchronously so that
         // the rendered preview_snapshot_url is available in the response that triggers the
-        // frontend re-fetch. The job handles graceful failure if no rendering tool is installed.
-        if (! $file->isImage() && ($file->isAudio() || $file->mime_type === 'application/pdf')) {
-            ExtractEmbeddedPreview::dispatchSync($file->id);
+        // frontend re-fetch (documents and videos: in the queue). The job handles graceful
+        // failure if no rendering tool is installed.
+        if ($file->hasRenderedPreview()) {
+            ExtractEmbeddedPreview::render($file);
         }
 
         $resource->load(['previewSnapshotSystemFile']);
@@ -1317,8 +1335,9 @@ class ResourceController extends Controller
      * List archived resources for the current organisation.
      *
      * Archiving takes a resource out of every listing, search and vault, so
-     * this is the one place it can be found again (#25). Same scope and rule
-     * as the trash: non-admins see only their own. Reads MySQL, not ES —
+     * this is the one place it can be found again (#25). Whoever may edit
+     * resources sees them all, so what an editor archives can be brought back;
+     * others see only their own. Reads MySQL, not ES —
      * archived resources are removed from the indices on purpose.
      */
     public function archived(Request $request): JsonResponse
@@ -1338,8 +1357,8 @@ class ResourceController extends Controller
             // Stable order when timestamps tie (bulk archives share one second).
             ->orderBy('id', $sortDir);
 
-        // Non-admins only see their own archived resources
-        if (! in_array(currentOrganizationRole(), ['admin', 'owner'])) {
+        // Without the right to edit, only their own archived resources
+        if (! $user->can('resources.update')) {
             $query->where('user_owner_id', $user->id);
         }
 

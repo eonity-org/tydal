@@ -25,7 +25,8 @@ class VaultPublicControllerTest extends TestCase
         $org = Organization::factory()->create();
         $ws = Workspace::factory()->create(['organization_id' => $org->id]);
         $resource = Resource::factory()->create(['organization_id' => $org->id]);
-        $vault = Vault::factory()->create(array_merge(['organization_id' => $org->id], $vaultOverrides));
+        // Public: what is tested here comes after the gate (VaultFlatFormPublishGateTest)
+        $vault = Vault::factory()->published()->create(array_merge(['organization_id' => $org->id], $vaultOverrides));
 
         // Wire up required pivot associations for VaultLinkService::resolveHash
         DB::table('workspace_vault')->insert(['workspace_id' => $ws->id, 'vault_id' => $vault->id]);
@@ -130,7 +131,7 @@ class VaultPublicControllerTest extends TestCase
         $ws = Workspace::factory()->create(['organization_id' => $org->id]);
         $resource = Resource::factory()->create(['organization_id' => $org->id]);
         $file = File::factory()->for($resource)->create();
-        $vault = Vault::factory()->create(['organization_id' => $org->id]);
+        $vault = Vault::factory()->published()->create(['organization_id' => $org->id]);
 
         DB::table('workspace_vault')->insert(['workspace_id' => $ws->id, 'vault_id' => $vault->id]);
         DB::table('dam_resource_workspace')->insert(['resource_id' => $resource->id, 'workspace_id' => $ws->id]);

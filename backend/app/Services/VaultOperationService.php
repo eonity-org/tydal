@@ -940,7 +940,11 @@ class VaultOperationService
             }
         }
 
-        if ($file = $resource->snapshotFile) {
+        // A document's or a video's face is the picture made from it, never the file.
+        $rendered = $resource->previewSnapshotSystemFile;
+        $pictured = ! $wantsOriginalExplicitly && $rendered && ! $resource->snapshotFile?->isImage();
+
+        if (! $pictured && $file = $resource->snapshotFile) {
             return [
                 'disk' => $file->disk,
                 'path' => $file->path,
@@ -949,7 +953,7 @@ class VaultOperationService
             ];
         }
 
-        if ($sf = $resource->previewSnapshotSystemFile) {
+        if ($sf = $rendered) {
             return [
                 'disk' => $sf->disk,
                 'path' => $sf->path,

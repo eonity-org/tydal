@@ -144,6 +144,9 @@ function SourceCard({ source, index }: SourceCardProps) {
                     {link.is_expired ? (
                       <Chip label="expired" size="small" color="warning" sx={{ ml: 0.5, height: 16, fontSize: '0.65rem' }} />
                     ) : null}
+                    {link.needs_key ? (
+                      <Chip label="needs a key" size="small" sx={{ ml: 0.5, height: 16, fontSize: '0.65rem' }} />
+                    ) : null}
                   </Typography>
                   <Tooltip title="Open in browser">
                     <IconButton

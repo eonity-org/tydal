@@ -112,10 +112,11 @@ administrator") to users without the ability.
 
 ### Authorship
 
-Authorship protects a record from peers, not from the people who run the
-organization:
+A team works on one library, so editing doesn't depend on who uploaded a
+resource. Deleting does: authorship protects a record from peers, not from the
+people who run the organization:
 
-- `editor` — may edit and delete **their own** resources
+- `editor` — may edit **anything in their organization**, and delete **their own** resources
 - `admin` / `owner` — may edit and delete **anything in their organization**
 
 `ResourcePolicy::update`/`delete` previously required ownership unconditionally,
@@ -161,7 +162,7 @@ Three behaviours, chosen by *why* the user cannot act:
 |---|---|---|
 | The role will never grant it | **hidden** | a viewer sees no "New Resource" |
 | Theirs, but not available yet | **disabled + reason** | "Choose a collection first — every resource belongs to one" |
-| The client cannot know | **acts, then 403** | an editor pressing Edit on a colleague's resource |
+| The client cannot know | **acts, then 403** | a role that changed a minute ago |
 
 A permanently dead control is furniture, not information. A contextual block is a
 precondition the user can clear, so it says what to do. The 403 stays reachable
