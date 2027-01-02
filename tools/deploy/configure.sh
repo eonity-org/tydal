@@ -639,9 +639,11 @@ fi
 if [ "$INFRA_MODE" = "shared" ]; then
   upsert_env_var VITE_API_BASE_URL "http://localhost:$HTTP_PORT/api/v1" "$ROOT/frontend/.env"
   upsert_env_var VITE_AUTH_COOKIE  "${STACK}_jwt"                       "$ROOT/frontend/.env"
+  upsert_env_var AUTH_COOKIE       "${STACK}_jwt" "$ROOT/backend/.env"
 elif [ "${RETIRED_SHARED:-false}" = true ]; then
   upsert_env_var VITE_API_BASE_URL "http://localhost:8000/api/v1" "$ROOT/frontend/.env"
   upsert_env_var VITE_AUTH_COOKIE  "JWT"                                 "$ROOT/frontend/.env"
+  upsert_env_var AUTH_COOKIE       "JWT" "$ROOT/backend/.env"
 elif [ "$URL_CLEARED" = true ]; then
   upsert_env_var VITE_API_BASE_URL "http://localhost:8000/api/v1" "$ROOT/frontend/.env"
 fi

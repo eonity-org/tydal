@@ -60,6 +60,7 @@ class ResourceAgentProjectionService
                 'has_chunks' => $resource->chunks->isNotEmpty(),
                 'chunk_count' => $resource->chunks->count(),
             ],
+            'preview_url' => $resource->loadMissing('previewSnapshotSystemFile')->preview_snapshot_url,
             'workspaces' => $resource->workspaces->map(fn ($ws) => [
                 'id' => $ws->id,
                 'name' => $ws->name,

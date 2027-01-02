@@ -359,7 +359,6 @@ cd backend
 composer install
 cp ../tools/deploy/env.templates/backend.env.ollama .env   # or backend.env.aicloud / .env.example
 php artisan key:generate
-php artisan storage:link
 
 # 3. Database + minimal data
 php artisan migrate:fresh
@@ -559,7 +558,7 @@ cp src/tools/deploy/server/make-env.sh . && ./make-env.sh        # edit NAME, UR
 docker compose up -d
 X() { docker compose exec -T -u application -w /var/www/html app "$@"; }
 X composer install --no-dev --optimize-autoloader
-X php artisan key:generate --force && X php artisan storage:link
+X php artisan key:generate --force
 X php artisan migrate --force
 X php artisan db:seed --class=CollectionSchemaSeeder --force
 X php artisan db:seed --class=MinimalSeeder --force > superadmin-seed.txt   # password shown once
@@ -678,7 +677,6 @@ cd backend
 composer install --no-dev --optimize-autoloader
 cp /path/to/production.env .env       # production-specific values
 php artisan key:generate              # only if APP_KEY is not already set
-php artisan storage:link
 
 # Frontend — produces a static bundle in frontend/build/
 cd ../frontend

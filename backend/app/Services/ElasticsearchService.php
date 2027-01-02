@@ -900,6 +900,32 @@ class ElasticsearchService
     }
 
     /**
+     * Remove every text chunk of a resource that is being deleted for good:
+     * they hold the documents' own text. (deleteResource() leaves them, so a
+     * resource back from the trash needs no new embedding.)
+     */
+    public function deleteResourceChunks(string $resourceId): void
+    {
+        $logicalName = Resource::withTrashed()->with('collection')->find($resourceId)?->collection?->searchIndex?->index_name;
+
+        if (! $logicalName) {
+            return;
+        }
+
+        try {
+            $this->client->deleteByQuery([
+                'index' => $this->buildChunksIndexName($logicalName),
+                'ignore_unavailable' => true, // no embeddings on this installation
+                'conflicts' => 'proceed',
+                'refresh' => true,
+                'body' => ['query' => ['term' => ['resource_id' => $resourceId]]],
+            ]);
+        } catch (\Throwable $e) {
+            Log::error("ES chunks delete failed for resource {$resourceId}: ".$e->getMessage());
+        }
+    }
+
+    /**
      * Check whether a chunks index exists (used to gate hybrid search).
      */
     public function chunksIndexExists(string $chunksIndexName): bool

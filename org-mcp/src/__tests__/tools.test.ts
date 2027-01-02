@@ -24,6 +24,7 @@ import { handler as createWorkspace }             from '../tools/create_workspac
 import { handler as addResourceToWorkspace }      from '../tools/add_resource_to_workspace.js';
 import { handler as removeResourceFromWorkspace } from '../tools/remove_resource_from_workspace.js';
 import { handler as updateResourceMetadata }      from '../tools/update_resource_metadata.js';
+import { handler as readImage }                   from '../tools/read_image.js';
 import { handler as syncTags }                    from '../tools/sync_tags.js';
 
 type ReplyConfig = { headers: Record<string, string>; params: Record<string, string>; data?: string };
@@ -424,5 +425,44 @@ describe('sync_tags', () => {
     });
 
     await syncTags({ resource_id: 'res-abc', tags: ['software'] });
+  });
+});
+
+describe('read_image', () => {
+  const original = globalThis.fetch;
+  const asked: Array<{ url: string; auth: string | null }> = [];
+  const file = { id: 'f1', filename: 'a.pdf', mime_type: 'application/pdf', role: 'canonical', url: 'https://public.example/storage/r1/a.pdf', conversion_urls: {} };
+  let resource: Record<string, unknown>;
+  let picture: () => Response;
+
+  beforeEach(() => {
+    asked.length = 0;
+    resource = { files: [file], preview_url: 'https://public.example/storage/r1/system/preview.jpg?v=1' };
+    picture = () => new Response(Buffer.from('pixels'), { headers: { 'content-type': 'image/jpeg' } });
+    globalThis.fetch = (async (input: string, init?: RequestInit) => {
+      asked.push({ url: String(input), auth: new Headers(init?.headers).get('authorization') });
+      return String(input).includes('/agent-view') ? Response.json({ success: true, data: { resource } }) : picture();
+    }) as typeof fetch;
+  });
+  afterEach(() => { globalThis.fetch = original; });
+
+  it("shows a PDF's first page, asked of TYDAL's own address as the caller", async () => {
+    const result = await readImage({ resource_id: 'r1' }) as { content: Array<Record<string, string>> };
+    expect(result.content[0]).toEqual({ type: 'image', data: Buffer.from('pixels').toString('base64'), mimeType: 'image/jpeg' });
+    expect(asked[1].url).toBe(`${new URL(config.baseUrl).origin}/storage/r1/system/preview.jpg`);
+    expect(asked[1].auth).toMatch(/^Bearer /);
+  });
+
+  it('never sends the token to an address outside the files', async () => {
+    resource.preview_url = 'https://elsewhere.example/steal';
+    expect(await readImage({ resource_id: 'r1' })).toHaveProperty('error');
+    expect(asked).toHaveLength(1);
+  });
+
+  it('says when it is refused, or when no size fits', async () => {
+    picture = () => new Response('', { status: 404 });
+    expect(await readImage({ resource_id: 'r1' })).toEqual({ error: 'The file could not be opened (404)' });
+    picture = () => new Response(Buffer.alloc(800_000), { headers: { 'content-type': 'image/jpeg' } });
+    expect(await readImage({ resource_id: 'r1' })).toHaveProperty('error');
   });
 });

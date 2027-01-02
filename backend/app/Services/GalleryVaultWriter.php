@@ -6,6 +6,7 @@ use App\Enums\FileRole;
 use App\Enums\ResourceState;
 use App\Enums\ResourceType;
 use App\Enums\VaultState;
+use App\Jobs\IndexResourceToElasticsearch;
 use App\Jobs\RebuildVaultIndex;
 use App\Models\Vault;
 use App\Models\VaultLink;
@@ -112,8 +113,10 @@ class GalleryVaultWriter
             $workspace->resources()->syncWithoutDetaching([$resource->id]);
 
             // Re-index now that the workspace edge exists — the create-time
-            // index ran before it, so the vault's projected index missed it.
-            $resource->touch();
+            // index ran before it, so the workspace and the vault's projected
+            // index missed it. Not touch(): within the second it was created it
+            // changes nothing, and nothing is indexed.
+            IndexResourceToElasticsearch::dispatchSync($resource->id);
 
             $link = $this->links->getOrCreateLink($vault, null, $resource->id, null);
 
@@ -274,7 +277,8 @@ class GalleryVaultWriter
         return Workspace::firstOrCreate(
             ['organization_id' => $vault->organization_id, 'slug' => "vault-{$vault->id}-selection"],
             [
-                'name' => "{$vault->name} — selection",
+                // An owner's workspaces can't share a name, and two vaults can.
+                'name' => mb_substr($vault->name, 0, 200)." — selection {$vault->hash}",
                 'user_owner_id' => $ownerId,
                 'is_default' => false,
                 'is_system' => true,

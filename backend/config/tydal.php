@@ -65,4 +65,23 @@ return [
     */
 
     'export_visible_filenames' => (bool) env('TYDAL_EXPORT_VISIBLE_FILENAMES', false),
+
+    /*
+    | The cookie where TYDAL's screens keep their session token: the same name as
+    | VITE_AUTH_COOKIE in frontend/.env. It is what lets a picture or a player
+    | open its file (GET /storage). The screens and this API must share a host
+    | (ports may differ).
+    */
+
+    'auth_cookie' => env('AUTH_COOKIE', 'JWT'),
+
+    /*
+    | The service that turns Word, Excel and PowerPoint files into PDF, for
+    | their previews: Gotenberg (LibreOffice). Without an address they have none.
+    */
+
+    'document_converter' => [
+        'url' => env('DOCUMENT_CONVERTER_URL'),
+        'timeout' => (int) env('DOCUMENT_CONVERTER_TIMEOUT', 60),
+    ],
 ];

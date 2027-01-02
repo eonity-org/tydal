@@ -4,12 +4,14 @@ namespace App\Models;
 
 use App\Enums\TagReviewer;
 use App\Enums\TagVocabulary;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 /**
  * @property int $id
@@ -74,5 +76,19 @@ class SemanticTag extends Model
     public function resources(): BelongsToMany
     {
         return $this->belongsToMany(Resource::class, 'semantic_tag_resource');
+    }
+
+    /**
+     * Tags Aity made (also the ones a person accepted) that no resource has.
+     * Read from the pivot table: resources() leaves out the ones in the trash,
+     * which keep their tags for when they are restored.
+     */
+    public static function unusedFromAity(): Builder
+    {
+        return static::query()
+            ->where('vocabulary', TagVocabulary::AI_GENERATED->value)
+            ->whereNotExists(fn ($q) => $q->select(DB::raw(1))
+                ->from('semantic_tag_resource')
+                ->whereColumn('semantic_tag_resource.semantic_tag_id', 'semantic_tags.id'));
     }
 }

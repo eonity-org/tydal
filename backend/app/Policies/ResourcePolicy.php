@@ -39,21 +39,19 @@ class ResourcePolicy
     }
 
     /**
-     * Authorship protects a resource from peers, not from the people who run
-     * the organization.
-     *
-     * This previously required `user_owner_id === $user->id` unconditionally,
-     * so an organization owner could not correct a colleague's resource — while
-     * restore() and forceDelete() below already allowed exactly that. The two
-     * halves now agree.
+     * Whoever may edit resources edits every one of the organization, whoever
+     * uploaded it: a team works on one library.
      */
     public function update(User $user, Resource $resource): bool
     {
         return $user->can('resources.update')
-            && $this->inCurrentOrganization($resource->organization_id)
-            && $this->ownsOrAdministers($user, $resource->user_owner_id);
+            && $this->inCurrentOrganization($resource->organization_id);
     }
 
+    /**
+     * Deleting still depends on authorship: it protects a resource from peers,
+     * not from the people who run the organization.
+     */
     public function delete(User $user, Resource $resource): bool
     {
         return $user->can('resources.delete')

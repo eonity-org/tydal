@@ -381,13 +381,28 @@ class AiTestController extends Controller
         // return null, violating this method's string return type (TypeError, 500s the
         // whole /ai/config endpoint). Use ?: to actually fall back on empty/null.
         return match ($this->configDriver($driver)) {
-            'claude' => config('llm.claude.model', 'claude-sonnet-4-6'),
+            'claude' => $this->claudeModel($driver),
             'openai' => config('llm.openai.model', 'gpt-4o'),
             'gemini' => config('llm.gemini.model', 'gemini-2.0-flash'),
             'zai' => config('llm.zai.model') ?: '— (set ZAI_MODEL)',
             'ollama' => config('llm.ollama.model', 'llama3.2'),
             default => 'unknown',
         };
+    }
+
+    /**
+     * Behind a proxy a Claude model's name says nothing: the proxy answers with
+     * a model of its own (config/llm.php), so its host is named instead.
+     */
+    private function claudeModel(string $driver): string
+    {
+        $model = config('llm.claude.model', 'claude-sonnet-4-6');
+        $host = parse_url((string) config('llm.claude.base_url'), PHP_URL_HOST);
+        $proxied = $driver === 'anthropicproxy' || ($host && $host !== 'api.anthropic.com');
+
+        return $proxied && str_starts_with($model, 'claude')
+            ? 'chosen by '.($host ?: 'the proxy')
+            : $model;
     }
 
     /** Like llmModel() but for vision — reads OLLAMA_VISION_MODEL when driver is ollama. */

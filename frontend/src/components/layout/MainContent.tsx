@@ -35,11 +35,12 @@ import WorkspaceAskDialog from '../modals/WorkspaceAskDialog'
 import NarrowDivider from '../ui/NarrowDivider'
 import { useSurfaces, CHIP_COLORS } from '../../contexts/ThemeContext'
 import { ENTITY_TYPES, type EntityTypeKey } from '../../constants/entityTypes'
-import { resolveStorageUrl } from '../../utils/storageUrl'
+import { resourcePreviewUrl } from '../../utils/resourcePreview'
 import { useBasket } from '../../contexts/BasketContext'
 import SelectionBar from '../basket/SelectionBar'
 import SegmentedChoice from '../ui/SegmentedChoice'
 import { usePermissions } from '../../hooks/usePermissions'
+import { canChangeResource } from '../../constants/roles'
 
 // DEBUG: Set to true to show borders, false to hide
 const LAYOUT_DEBUG = false
@@ -242,7 +243,7 @@ function MainContent(props: MainContentProps) {
   // a dashboard they can read, not a row of buttons that only ever 403. What
   // stays visible-but-disabled is the contextual case (no collection chosen),
   // which is a precondition they can clear.
-  const { can, ready: permissionsReady } = usePermissions()
+  const { user, can, ready: permissionsReady } = usePermissions()
   const mayCreate = permissionsReady && can('resources.create')
   const mayUpdate = permissionsReady && can('resources.update')
   const mayDelete = permissionsReady && can('resources.delete')
@@ -412,7 +413,8 @@ function MainContent(props: MainContentProps) {
   const backfillPreview = useCallback((id: string) => {
     if (!id) return
     let attempts = 0
-    const maxAttempts = 4
+    // documents and videos render in the queue: allow them some fifteen seconds
+    const maxAttempts = 10
     const tick = () => {
       attempts++
       resourceService.getResource(id).then((fresh) => {
@@ -544,16 +546,6 @@ function MainContent(props: MainContentProps) {
     return 'Untitled Resource'
   }
 
-  const getResourcePreviewUrl = (resource: ResourceData): string => {
-    const conversionUrls = (resource as any).snapshot_file?.conversion_urls
-    return resolveStorageUrl(conversionUrls?.thumbnail
-      || conversionUrls?.small
-      || resource.preview_snapshot_url
-      || conversionUrls?.original
-      || (resource as any).snapshot_file?.url
-      || '')
-  }
-
   const getResourceFileCount = (resource: ResourceData): number => {
     if (typeof resource.files_count === 'number') return resource.files_count
     return resource.files?.length || 0
@@ -570,7 +562,7 @@ function MainContent(props: MainContentProps) {
     <Stack spacing={1}>
       {resources.map((resource) => {
         const name = getResourceName(resource)
-        const previewUrl = getResourcePreviewUrl(resource)
+        const previewUrl = resourcePreviewUrl(resource)
         const tags: any[] = resource.semanticTags ?? (resource as any).semantic_tags ?? []
         const isSelected = basket.has(String(resource.id))
         return (
@@ -676,7 +668,7 @@ function MainContent(props: MainContentProps) {
 
             {/* Same rule as the grid card: no permission, no control. */}
             <Stack direction="row" spacing={0.5} justifyContent="flex-end">
-              {mayUpdate && (
+              {mayUpdate && canChangeResource(user, 'resources.update', resource) && (
                 <Tooltip title="Edit">
                   <IconButton
                     size="small"
@@ -688,7 +680,7 @@ function MainContent(props: MainContentProps) {
                   </IconButton>
                 </Tooltip>
               )}
-              {mayDelete && (
+              {mayDelete && canChangeResource(user, 'resources.delete', resource) && (
                 <Tooltip title="Delete">
                   <IconButton
                     size="small"
@@ -1084,8 +1076,8 @@ function MainContent(props: MainContentProps) {
                           <ResourceCard
                             resource={resource}
                             onClick={() => handleResourceClick(resource.id)}
-                            onEdit={mayUpdate ? (e) => handleEditResource(e, resource.id) : undefined}
-                            onDelete={mayDelete ? (e) => handleDeleteResource(e, resource.id) : undefined}
+                            onEdit={mayUpdate && canChangeResource(user, 'resources.update', resource) ? (e) => handleEditResource(e, resource.id) : undefined}
+                            onDelete={mayDelete && canChangeResource(user, 'resources.delete', resource) ? (e) => handleDeleteResource(e, resource.id) : undefined}
                             highlighted={String(resource.id) === lastInteractedId}
                             showAityStatus={showAityStatus}
                             selected={basket.has(String(resource.id))}

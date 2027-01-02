@@ -4,6 +4,83 @@ All notable changes to TYDAL are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.0.0/); this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.5.2] — 2027-01-02
+
+A security release: update every installation, and follow **Upgrading** below,
+which has steps to run once.
+
+### Security
+
+- **A resource's files open only for whoever may see the resource.** They were
+  served straight from a public folder: anyone with a file's address could open
+  it. `GET /storage/…` is now a route that takes the screens' session cookie or
+  an API token and applies the same rule as the resource; in the trash, only for
+  whoever could restore it. Addresses don't change, and vaults keep their own.
+- **A private delivery vault asks for a key at `/vault/{hash}` too**, as its
+  screen says and the other addresses did. Links already shared from one stop
+  opening without a key: make the vault public, or share signed links.
+- **Deleting a resource for good removes its text from the search**, and so does
+  removing one of its files. AITY answers only from live resources, never from
+  archived ones or those in the trash.
+- **Tags made by AITY go with the last resource that had them** when it is
+  deleted for good: their descriptions are written from its text. Tags people
+  made stay.
+- **A resource's answer carries only what its reader needs.** No longer in it:
+  the search vector, where the server keeps each file, the resource's copy of
+  its document's raw metadata, and the log of the AITY batches it was in. Each
+  file's extracted metadata stays whole. Platform administrators still get the
+  stored record, and only they see the **Debug** tab.
+- **Package updates** for published advisories: `egulias/email-validator`,
+  `league/commonmark`, `nette/utils`, `predis/predis` and `nesbot/carbon`.
+
+### Added
+
+- **Previews of Word, Excel, PowerPoint and video files**, made by the queue
+  worker: documents through a Gotenberg service (`DOCUMENT_CONVERTER_URL`;
+  without it they have none, as before), videos with ffmpeg. In a vault, the
+  preview of a document or video is its picture, not the file.
+- **A Word, Excel or PowerPoint file opens with its preview picture and a
+  Download button**, instead of an empty panel; every file's window has a download
+  button in its bar.
+- `@tydal/org-mcp` shows pictures itself: `read_image`, as the caller.
+
+### Changed
+
+- **Editors edit every resource of the organization**, and still delete only
+  their own. Nobody is offered an edit that the server would refuse.
+
+### Fixed
+
+- PDF previews are also made with Ghostscript, and the log warns when no tool
+  can make one. PDFs show their preview in the trash, Archived and the basket.
+- AITY's answers list the documents they name in short.
+- The search knows at once the workspace of what a vault has just taken in.
+- Two vaults with the same name can both publish a selection; the second failed.
+- A vault's address of a photograph in the trash answers 404 instead of failing.
+- The collection type field shows only the type's name.
+
+### Upgrading
+
+No migrations. Reinstall the packages (`composer install`, `npm ci`), rebuild the
+frontend, refresh Laravel's configuration and route caches and restart the queue
+workers. Then:
+
+1. **Delete the link `backend/public/storage`** (`install.sh` does it). While it
+   exists, the web server gives out the files before TYDAL is asked.
+2. Check that the screens and the API share a host (ports may differ) and that
+   `AUTH_COOKIE` (`backend/.env`) equals `VITE_AUTH_COOKIE` (`frontend/.env`);
+   both are `JWT` by default. Otherwise no picture opens in the screens. A
+   `shared` installation (`configure.sh --infra=shared`) uses `tydal_NAME_jwt`.
+3. `php artisan search:reconcile --fix`, once: removes the text left in the search
+   by resources deleted before.
+4. `php artisan tags:prune`, once: removes AITY's tags that no resource has
+   (`--dry-run` only lists them).
+5. Optionally, `php artisan previews:render`: makes the previews missing from
+   before.
+
+`@tydal/org-mcp` goes to `1.2.0` (`read_image`); `@tydal/client` and
+`@tydal/vault-mcp` keep their versions.
+
 ## [1.5.1] — 2026-12-23
 
 A security release: update every installation.
@@ -693,7 +770,8 @@ layer); as a shipped product it is version 1.0.0.
   [`MIGRATION_V1_V2.md`](docs/planning/MIGRATION_V1_V2.md), CLI guide, and
   OpenAPI 3.0 spec.
 
-[Unreleased]: https://github.com/eonity-org/tydal/compare/v1.5.1...HEAD
+[Unreleased]: https://github.com/eonity-org/tydal/compare/v1.5.2...HEAD
+[1.5.2]: https://github.com/eonity-org/tydal/compare/v1.5.1...v1.5.2
 [1.5.1]: https://github.com/eonity-org/tydal/compare/v1.5.0...v1.5.1
 [1.5.0]: https://github.com/eonity-org/tydal/compare/v1.4.1...v1.5.0
 [1.4.1]: https://github.com/eonity-org/tydal/compare/v1.4.0...v1.4.1

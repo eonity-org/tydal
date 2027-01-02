@@ -536,18 +536,17 @@ This replaces the org-admin service token FullFrame used for the opening: the
 opening is now `activate` + `open` on the vault's own write key — one vault, no
 org token, no management API.
 
-#### The legacy flat address and the publish gate (2026-07-24)
+#### The flat address and the publish gate
 
-`/vault/{hash}` predates `is_published`: for a `delivery` vault the hash **is**
-the whole credential, and existing CDN URLs must keep working. It used to skip
-the publish gate for *every* purpose, so a `private` gallery's works were one
-flat URL away from anyone who had seen a link hash — the pre-opening privacy
-model of an exhibition, bypassed.
+`/vault/{hash}` answers to the same gate as `/h/` and `/v/`, for every purpose:
+the address alone opens a file of a `public` vault; a `private` one takes a key
+(`X-Vault-Key`) or a signed grant. Until 24 December 2026 `delivery` vaults
+skipped it, so a private one's files opened for anyone with the address, which
+is not what the screen says. **A link shared from a private delivery vault needs
+a key since then:** make the vault public, or share a signed link.
 
-`resolveHash()` now applies the gate to the projection purposes and threads the
-key/grant through, while `delivery` keeps its CDN semantics. Nothing TYDAL
-emits changes shape: `buildUrl()` only ever advertises `/vault/{hash}` for
-delivery vaults, everything else gets `/h/{vaultHash}/{linkHash}`.
+`buildUrl()` advertises `/vault/{hash}` only for delivery vaults, everything else
+gets `/h/{vaultHash}/{linkHash}`; a resource's links say `needs_key`.
 
 > The public link routes carry **no rate limit** (only `/ask` is throttled).
 > For a `public` vault that is the design — the URL is the credential. For a

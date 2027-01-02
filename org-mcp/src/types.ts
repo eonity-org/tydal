@@ -44,6 +44,8 @@ export interface AgentResourceView {
   metadata: Record<string, unknown> | null;
   collection: { id: number; name: string } | null;
   files: AgentResourceFile[];
+  /** The rendered first page of a PDF, or an audio file's cover. */
+  preview_url?: string | null;
   vault_links: VaultLinkEntry[];
   content: { has_chunks: boolean; chunk_count: number };
   workspaces: Array<{ id: string | number; name: string }>;

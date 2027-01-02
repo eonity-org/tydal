@@ -143,7 +143,7 @@ class ExtractFileText implements ShouldBeUnique, ShouldQueue
         // Canonical files always drive the snapshot.
         // For multi-component resources (no canonical) the first eligible PDF/audio
         // processed wins — skip if a snapshot already exists to avoid races.
-        if ($file->isAudio() || $file->mime_type === 'application/pdf') {
+        if ($file->hasRenderedPreview()) {
             $shouldExtract = $file->isCanonical()
                 || ! SystemFile::where('resource_id', $file->resource_id)
                     ->where('purpose', SystemFilePurpose::PREVIEW_SNAPSHOT->value)

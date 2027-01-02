@@ -31,8 +31,8 @@ roles below it can, plus more:
 | Role | Can |
 |---|---|
 | **Viewer** | Browse, search, open and download resources. Nothing is changed. |
-| **Editor** | Upload resources, edit and tag **their own**, add resources to workspaces, use the basket, delete their own resources (to the trash). |
-| **Administrator** | Edit and delete **any** resource in the organization, create and remove workspaces, create collections, manage organization tags, invite members as editor or viewer. |
+| **Editor** | Upload resources, edit and tag **any** resource in the organization, add resources to workspaces, use the basket, delete their own resources (to the trash). |
+| **Administrator** | Delete **any** resource in the organization, create and remove workspaces, create collections, manage organization tags, invite members as editor or viewer. |
 | **Owner** | Everything an administrator can, plus appoint administrators and other owners, and delete the organization. |
 
 **Platform administrator** isn't an organization role. It belongs to the people

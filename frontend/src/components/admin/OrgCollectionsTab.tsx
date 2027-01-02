@@ -177,6 +177,8 @@ function OrgCollectionsTab() {
             <TextField select fullWidth size="small" label="Scheme"
               value={form.scheme_id}
               onChange={(e) => setForm((f) => ({ ...f, scheme_id: e.target.value }))}
+              // Closed, only the name: the list's two lines don't fit in the field.
+              slotProps={{ select: { renderValue: (id) => schemes.find((s) => s.id === id)?.display_name ?? '' } }}
               helperText="Only the schemes this organization is offered.">
               {schemes.map((s) => (
                 <MenuItem key={s.id} value={s.id}>

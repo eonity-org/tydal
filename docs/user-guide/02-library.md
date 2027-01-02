@@ -98,11 +98,11 @@ the right, in tabs:
 
   ![The Vault Links tab](images/02-resource-vault-links.png)
 
-- **LOM Data** (for learning resources) and **Debug** (technical detail) are for
-  specialists. You can ignore them.
+- **LOM Data** (for learning resources) is for specialists. You can ignore it.
+  Platform administrators also see **Debug**, with technical detail.
 
-Editors see **Edit** at the top right for resources they uploaded. Administrators
-see it on every resource ([chapter 3](03-adding-resources.md#editing-a-resource)).
+Editors, administrators and owners see **Edit** at the top right of every resource
+([chapter 3](03-adding-resources.md#editing-a-resource)).
 
 ## Asking a workspace
 

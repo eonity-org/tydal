@@ -13,6 +13,8 @@ use App\Models\Resource;
 use App\Models\SystemFile;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -287,10 +289,44 @@ class ExtractEmbeddedPreviewJobTest extends TestCase
     }
 
     // =========================================================================
-    // PDF — graceful degradation (no rendering tools in test env)
+    // PDF — first page, and graceful degradation
     // =========================================================================
 
-    public function test_pdf_without_rendering_tools_leaves_snapshot_null(): void
+    /** With only what the usual PHP image brings: Ghostscript, and an ImageMagick that may not open PDFs. */
+    public function test_pdf_first_page_becomes_the_preview(): void
+    {
+        if (! trim((string) shell_exec('which gs pdftoppm 2>/dev/null'))) {
+            $this->markTestSkipped('Needs Ghostscript or pdftoppm.');
+        }
+
+        $pdf = "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n"
+            ."2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n"
+            ."3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 100]>>endobj\n"
+            ."trailer<</Root 1 0 R>>\n%%EOF";
+        $path = "{$this->resource->id}/archives/letter.pdf";
+        Storage::disk('public')->put($path, $pdf);
+        $file = $this->resource->files()->create([
+            'user_owner_id' => $this->owner->id,
+            'filename' => 'letter.pdf',
+            'mime_type' => 'application/pdf',
+            'size' => strlen($pdf),
+            'role' => FileRole::CANONICAL->value,
+            'relation' => null,
+            'disk' => 'public',
+            'path' => $path,
+            'is_active' => true,
+        ]);
+
+        (new ExtractEmbeddedPreview($file->id))->handle();
+
+        $preview = $this->resource->fresh()->previewSnapshotSystemFile;
+        $this->assertNotNull($preview);
+        $this->assertSame('image/jpeg', $preview->mime_type);
+        [$width, $height] = getimagesizefromstring(Storage::disk('public')->get($preview->path));
+        $this->assertEqualsWithDelta(2, $width / $height, 0.02);
+    }
+
+    public function test_a_broken_pdf_leaves_snapshot_null(): void
     {
         $path = "{$this->resource->id}/archives/test.pdf";
         Storage::disk('public')->put($path, '%PDF-1.4 fake content');
@@ -309,8 +345,103 @@ class ExtractEmbeddedPreviewJobTest extends TestCase
 
         (new ExtractEmbeddedPreview($file->id))->handle();
 
-        // In the test environment pdftoppm / convert / ffmpeg are not available,
-        // so the job should complete without creating a preview snapshot.
+        // No tool can draw it: the job completes without a preview.
         $this->assertNull($this->resource->fresh()->previewSnapshotSystemFile);
+    }
+
+    // =========================================================================
+    // Documents and videos: in the queue, by the converter and ffmpeg
+    // =========================================================================
+
+    private function seedFile(string $name, string $mime): File
+    {
+        $path = "{$this->resource->id}/media/1/{$name}";
+        Storage::disk('public')->put($path, 'contents');
+
+        return $this->resource->files()->create([
+            'user_owner_id' => $this->owner->id, 'filename' => $name, 'mime_type' => $mime, 'size' => 8,
+            'role' => FileRole::CANONICAL->value, 'relation' => null, 'disk' => 'public', 'path' => $path, 'is_active' => true,
+        ]);
+    }
+
+    private const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+
+    public function test_documents_and_videos_wait_for_the_queue_and_pdfs_do_not(): void
+    {
+        foreach ([self::DOCX, 'application/vnd.ms-excel', 'application/vnd.oasis.opendocument.presentation', 'video/mp4'] as $mime) {
+            $file = new File(['mime_type' => $mime]);
+            $this->assertTrue($file->hasRenderedPreview() && $file->rendersPreviewInQueue(), $mime);
+        }
+        foreach (['application/pdf', 'audio/mpeg'] as $mime) {
+            $file = new File(['mime_type' => $mime]);
+            $this->assertTrue($file->hasRenderedPreview() && ! $file->rendersPreviewInQueue(), $mime);
+        }
+        $this->assertFalse((new File(['mime_type' => 'image/png']))->hasRenderedPreview());
+        $this->assertFalse((new File(['mime_type' => 'application/zip']))->hasRenderedPreview());
+    }
+
+    public function test_a_document_goes_to_the_converter_without_its_name(): void
+    {
+        config(['tydal.document_converter.url' => 'http://converter:3000/']);
+        Http::fake(['converter:3000/*' => Http::response('not a pdf')]);
+        $file = $this->seedFile('Private salaries.DOCX', self::DOCX);
+
+        (new ExtractEmbeddedPreview($file->id))->handle();
+
+        Http::assertSent(fn ($request) => $request->url() === 'http://converter:3000/forms/libreoffice/convert'
+            && str_contains($request->body(), 'document.docx')
+            && ! str_contains($request->body(), 'salaries'));
+        // an answer that is no PDF makes no preview, and no error
+        $this->assertNull($this->resource->fresh()->previewSnapshotSystemFile);
+    }
+
+    public function test_a_document_has_no_preview_without_a_converter_or_when_it_fails(): void
+    {
+        $file = $this->seedFile('order.docx', self::DOCX);
+
+        config(['tydal.document_converter.url' => null]);
+        Http::fake(['*' => Http::response('', 503)]);
+        (new ExtractEmbeddedPreview($file->id))->handle();
+        Http::assertNothingSent();
+
+        config(['tydal.document_converter.url' => 'http://converter:3000']);
+        (new ExtractEmbeddedPreview($file->id))->handle();
+        Http::assertSentCount(1);
+        $this->assertNull($this->resource->fresh()->previewSnapshotSystemFile);
+    }
+
+    public function test_a_document_is_not_converted_twice(): void
+    {
+        config(['tydal.document_converter.url' => 'http://converter:3000']);
+        Http::fake();
+        $file = $this->seedFile('order.docx', self::DOCX);
+        SystemFile::create([
+            'resource_id' => $this->resource->id, 'source_file_id' => $file->id, 'purpose' => SystemFilePurpose::PREVIEW_SNAPSHOT,
+            'filename' => 'preview-snapshot.jpg', 'mime_type' => 'image/jpeg', 'size' => 1, 'disk' => 'public',
+            'path' => "{$this->resource->id}/system/preview-snapshot.jpg", 'is_active' => true,
+        ]);
+
+        (new ExtractEmbeddedPreview($file->id))->handle();
+
+        Http::assertNothingSent();
+    }
+
+    public function test_previews_render_asks_for_the_missing_ones_only(): void
+    {
+        Queue::fake();
+        $file = $this->seedFile('order.docx', self::DOCX);
+        $pictured = Resource::factory()->create(['collection_id' => $this->resource->collection_id,
+            'organization_id' => $this->resource->organization_id, 'user_owner_id' => $this->owner->id]);
+        $pictured->files()->create(['user_owner_id' => $this->owner->id, 'filename' => 'a.jpg', 'mime_type' => 'image/jpeg', 'size' => 1,
+            'role' => FileRole::COMPONENT->value, 'usage' => ['snapshot'], 'disk' => 'public', 'path' => 'a', 'is_active' => true]);
+        $pictured->files()->create(['user_owner_id' => $this->owner->id, 'filename' => 'b.mp4', 'mime_type' => 'video/mp4', 'size' => 1,
+            'role' => FileRole::COMPONENT->value, 'disk' => 'public', 'path' => 'b', 'is_active' => true]);
+
+        $this->artisan('previews:render --dry-run')->expectsOutputToContain('1 without a preview')->assertSuccessful();
+        Queue::assertNotPushed(ExtractEmbeddedPreview::class);
+
+        $this->artisan('previews:render')->assertSuccessful();
+        Queue::assertPushed(ExtractEmbeddedPreview::class, 1);
+        $this->assertTrue($file->fresh()->isSnapshot());
     }
 }

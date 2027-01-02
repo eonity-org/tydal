@@ -31,9 +31,11 @@ import authService from '../../api/authService'
 import collectionService, { type Collection, getSchemeFields } from '../../api/collectionService'
 import workspaceService, { type Workspace, VAULT_CONNECTED_HINT, isVaultConnected } from '../../api/workspaceService'
 import { usePermissions } from '../../hooks/usePermissions'
+import { canChangeResource } from '../../constants/roles'
 import semanticTagService from '../../api/semanticTagService'
 import { ENTITY_TYPES, type EntityTypeKey } from '../../constants/entityTypes'
 import MediaViewer from '../ui/MediaViewer'
+import { resolveStorageUrl } from '../../utils/storageUrl'
 import EditableBasicInfo from './editable/EditableBasicInfo'
 import EditableFiles, { type FileConfig } from './editable/EditableFiles'
 import EditableLomData from './editable/EditableLomData'
@@ -386,7 +388,7 @@ function ResourceDetailModal(props: ResourceDetailModalProps) {
   const [originalWorkspaceIds, setOriginalWorkspaceIds] = useState<Set<string>>(new Set())
   // Vault-connected workspaces: changing their members publishes/unpublishes,
   // an admin act (WorkspacePolicy::manageResources) — shown disabled otherwise.
-  const { can: canDo, ready: permissionsReady } = usePermissions()
+  const { user, can: canDo, ready: permissionsReady } = usePermissions()
   const mayVaultWorkspace = permissionsReady && canDo('workspaces.manage-vault-resources')
   const [selectedTagsData, setSelectedTagsData] = useState<SemanticTag[]>([])
   const [resourceTagIds, setResourceTagIds] = useState<Set<number>>(new Set())
@@ -512,11 +514,11 @@ function ResourceDetailModal(props: ResourceDetailModalProps) {
 
   const hasFiles = resource?.files && Array.isArray(resource.files) && resource.files.length > 0
 
-  // Whether the current user may add/edit files. No client-side permission signal
-  // exists yet (the Edit button at the title bar is ungated; the API enforces the
-  // policy), so this is true in any editable context. Single switch for the viewer
-  // dropzone — tighten here when a client-side role/permission check is introduced.
-  const canEdit = true
+  // Whether the current user may change this resource: one switch for the Edit
+  // button and the viewer's dropzone. The API enforces the same rule.
+  const canEdit = permissionsReady && (initialMode === 'create'
+    ? canDo('resources.create')
+    : canChangeResource(user, 'resources.update', resource))
 
   // Live AITY aggregate derived from the per-file poll map — drives the hub button
   // (pulsing icon + failed badge) and its Retry action.
@@ -579,6 +581,10 @@ function ResourceDetailModal(props: ResourceDetailModalProps) {
         mime_type: file.mime_type,
         dam_url: file.url || file.dam_url,
         url: file.url || file.dam_url,
+        // The resource's rendered picture is its main file's (or the only one's)
+        picture_url: file.role === 'canonical' || resource.files?.length === 1
+          ? resolveStorageUrl(resource.preview_snapshot_url) || undefined
+          : undefined,
         isTemporary: false,
         snapshotId: undefined as string | undefined, // committed files use their own id
       })) || []),
@@ -589,6 +595,7 @@ function ResourceDetailModal(props: ResourceDetailModalProps) {
       mime_type: file.type,
       dam_url: tempFileUrls[index] || '', // Temporary URL for preview using index
       url: tempFileUrls[index] || '', // Temporary URL for preview using index
+      picture_url: undefined as string | undefined,
       isTemporary: true, // Flag to indicate this is a new file
       // Real server id once the session upload finished — enables the snapshot star
       // (which needs a real id) on a file still rendered from its local blob.
@@ -3161,7 +3168,7 @@ ${Array.isArray(resource.semanticTags) && resource.semanticTags.length > 0
                 ? 'Create a new resource'
                 : isEditMode
                 ? 'Edit resource information'
-                : 'View and manage resource information'}
+                : canEdit ? 'View and manage resource information' : 'View resource information'}
             </Typography>
           </Stack>
           <Stack direction="row" spacing={1} alignItems="center">
@@ -3207,7 +3214,7 @@ ${Array.isArray(resource.semanticTags) && resource.semanticTags.length > 0
               </>
             )}
             {/* Edit/Save/Cancel buttons */}
-            {!isEditMode ? (
+            {!isEditMode ? canEdit && (
               <Button
                 variant="contained"
                 startIcon={<Edit />}
@@ -3340,9 +3347,7 @@ ${Array.isArray(resource.semanticTags) && resource.semanticTags.length > 0
                       : effId === resource?.snapshot_file?.id
                   })()}
                   onSetPreview={(fileId) => setSnapshotFileId(fileId)}
-                  // Drop-to-add: gated by canEdit (today this mirrors "the Edit
-                  // button is shown"; when a client-side permission check lands,
-                  // both should read the same switch). Dropping enters edit mode
+                  // Drop-to-add: gated by canEdit, as the Edit button. Dropping enters edit mode
                   // and stages files via EditableFiles' validated path.
                   onDropFiles={canEdit ? handleViewerDrop : undefined}
                   acceptHint={activeCollection?.scheme?.accepted_mimetypes ?? []}
@@ -3391,7 +3396,7 @@ ${Array.isArray(resource.semanticTags) && resource.semanticTags.length > 0
                     />
                     <Tab label="Activity" sx={{ minHeight: 48, textTransform: 'none', fontWeight: 600, fontSize: '1rem' }} />
                     <Tab label="Vault Links" sx={{ minHeight: 48, textTransform: 'none', fontWeight: 600, fontSize: '1rem' }} />
-                    <Tab label="Debug" sx={{ minHeight: 48, textTransform: 'none', fontWeight: 600, fontSize: '1rem' }} />
+                    {user?.is_superadmin && <Tab label="Debug" sx={{ minHeight: 48, textTransform: 'none', fontWeight: 600, fontSize: '1rem' }} />}
                   </Tabs>
                 </Box>
 
@@ -3984,9 +3989,11 @@ ${Array.isArray(resource.semanticTags) && resource.semanticTags.length > 0
                       />
                     )}
                   </TabPanel>
-                  <TabPanel value={tabValue} index={5}>
-                    {renderDebugInfo()}
-                  </TabPanel>
+                  {user?.is_superadmin && (
+                    <TabPanel value={tabValue} index={5}>
+                      {renderDebugInfo()}
+                    </TabPanel>
+                  )}
                 </Box>
               </Box>
             </Box>

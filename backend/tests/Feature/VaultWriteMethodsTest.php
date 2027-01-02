@@ -307,6 +307,40 @@ class VaultWriteMethodsTest extends TestCase
         $this->assertEquals($snapshot, $this->vault->fresh()->selection_snapshot);
     }
 
+    public function test_two_vaults_with_the_same_name_can_both_activate(): void
+    {
+        $this->write('activate', ['resources' => ['LINKAAAA']], $this->writeKey())->assertStatus(200);
+
+        $first = $this->vault;
+        $this->vault = Vault::factory()->purpose(VaultPurpose::GALLERY)->create([
+            'organization_id' => $this->org->id,
+            'name' => $first->name,
+            'slug' => 'show-2',
+            'state' => VaultState::PRIVATE->value,
+        ]);
+        DB::table('workspace_vault')->insert(['workspace_id' => $this->submissions->id, 'vault_id' => $this->vault->id]);
+        $this->addWork($this->submissions, 'LINKDDDD');
+
+        $this->write('activate', ['resources' => ['LINKDDDD']], $this->writeKey())->assertStatus(200);
+
+        // Each keeps its own selection.
+        $this->assertNotEquals(
+            $first->workspaces()->pluck('workspaces.id')->all(),
+            $this->vault->workspaces()->pluck('workspaces.id')->all(),
+        );
+    }
+
+    public function test_a_resource_in_the_trash_is_not_found(): void
+    {
+        $address = "/h/{$this->vault->hash}/LINKAAAA/meta";
+        $headers = ['X-Vault-Key' => $this->readKey()];
+        $this->getJson($address, $headers)->assertStatus(200);
+
+        $this->works['LINKAAAA']->delete();
+
+        $this->getJson($address, $headers)->assertStatus(404);
+    }
+
     public function test_org_pin_holds_against_a_crafted_foreign_hash(): void
     {
         // A link in THIS vault that points at another org's resource is not a

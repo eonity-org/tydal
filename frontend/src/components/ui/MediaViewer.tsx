@@ -2,10 +2,11 @@ import { useState, useEffect } from 'react'
 import {
   Box,
   Stack,
+  Button,
   IconButton,
   Typography,
 } from '@mui/material'
-import { ChevronLeft, ChevronRight, Star, StarBorder, CloudUpload, Hub, HubOutlined } from '@mui/icons-material'
+import { ChevronLeft, ChevronRight, Star, StarBorder, CloudUpload, Download, Hub, HubOutlined, InsertDriveFileOutlined } from '@mui/icons-material'
 import { PdfViewer } from '../file-viewer/PdfViewer'
 import { AudioPlayer } from '../file-viewer/AudioPlayer'
 import { useMediaSurface, MEDIA_SURFACE_DARK } from '../../contexts/ThemeContext'
@@ -22,6 +23,8 @@ export interface MediaFile {
   url?: string // New field
   resource_id?: string
   preview_url?: string
+  /** The picture made from the file, shown for what a browser can't display (Word, Excel, PowerPoint…). */
+  picture_url?: string
   isTemporary?: boolean
   /** Real server file id for a session upload still shown from its local blob — used
    *  as the snapshot target since the snapshot needs a real id, not the "new-{index}". */
@@ -122,6 +125,7 @@ function MediaViewer(props: MediaViewerProps) {
   const mediaSurfaceSx = useMediaSurface()
   const [selectedIndex, setSelectedIndex] = useState(defaultIndex)
   const [dragActive, setDragActive] = useState(false)
+  const [brokenPicture, setBrokenPicture] = useState<string | null>(null)
 
   // Sync internal state when defaultIndex prop changes
   useEffect(() => {
@@ -280,6 +284,12 @@ function MediaViewer(props: MediaViewerProps) {
   const isVideo = mime.startsWith('video')
   const isPdf = mime === 'application/pdf'
   const isAudio = mime.startsWith('audio')
+  // Anything else a browser can't show: its picture when there is one, and the way to the file
+  const isOther = !isImage && !isVideo && !isPdf && !isAudio
+  const filename = currentFile.filename || currentFile.original_name || currentFile.name || 'Unnamed file'
+  const picture = currentFile.picture_url && currentFile.picture_url !== brokenPicture ? currentFile.picture_url : null
+  const downloadable = !!previewUrl && !currentFile.isTemporary
+  const downloadProps = { component: 'a' as const, href: previewUrl, download: filename, target: '_blank', rel: 'noopener' }
 
   // Debug logging
   console.log('📺 MediaViewer rendering:', {
@@ -394,37 +404,50 @@ function MediaViewer(props: MediaViewerProps) {
           )}
         </Box>
 
-        {hasMultipleFiles && showControls && (
-          <Stack direction="row" spacing={0.5} ml={2}>
+        {/* Right: download + navigation (at least as wide as the left, so the name stays centered) */}
+        <Box sx={{ minWidth: 76, ml: 1, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 0.5, flexShrink: 0 }}>
+          {downloadable && (
             <IconButton
               size="small"
-              onClick={() => handleIndexChange(selectedIndex === 0 ? files.length - 1 : selectedIndex - 1)}
-              disabled={false}
-              sx={{
-                bgcolor: 'rgba(255,255,255,0.1)',
-                color: 'white',
-                '&:hover': { bgcolor: 'rgba(255,255,255,0.2)' },
-                '&:disabled': { color: 'rgba(255,255,255,0.3)', bgcolor: 'transparent' },
-              }}
+              {...downloadProps}
+              title="Download"
+              aria-label={`Download ${filename}`}
+              sx={{ color: 'white', '&:hover': { bgcolor: 'rgba(255,255,255,0.2)' } }}
             >
-              <ChevronLeft />
+              <Download fontSize="small" />
             </IconButton>
-            <IconButton
-              size="small"
-              onClick={() => handleIndexChange(selectedIndex === files.length - 1 ? 0 : selectedIndex + 1)}
-              disabled={false}
-              sx={{
-                bgcolor: 'rgba(255,255,255,0.1)',
-                color: 'white',
-                '&:hover': { bgcolor: 'rgba(255,255,255,0.2)' },
-                '&:disabled': { color: 'rgba(255,255,255,0.3)', bgcolor: 'transparent' },
-              }}
-            >
-              <ChevronRight />
-            </IconButton>
-          </Stack>
-        )}
-        {(!hasMultipleFiles || !showControls) && <Box sx={{ width: 76, flexShrink: 0 }} />}
+          )}
+          {hasMultipleFiles && showControls && (
+            <Stack direction="row" spacing={0.5}>
+              <IconButton
+                size="small"
+                onClick={() => handleIndexChange(selectedIndex === 0 ? files.length - 1 : selectedIndex - 1)}
+                disabled={false}
+                sx={{
+                  bgcolor: 'rgba(255,255,255,0.1)',
+                  color: 'white',
+                  '&:hover': { bgcolor: 'rgba(255,255,255,0.2)' },
+                  '&:disabled': { color: 'rgba(255,255,255,0.3)', bgcolor: 'transparent' },
+                }}
+              >
+                <ChevronLeft />
+              </IconButton>
+              <IconButton
+                size="small"
+                onClick={() => handleIndexChange(selectedIndex === files.length - 1 ? 0 : selectedIndex + 1)}
+                disabled={false}
+                sx={{
+                  bgcolor: 'rgba(255,255,255,0.1)',
+                  color: 'white',
+                  '&:hover': { bgcolor: 'rgba(255,255,255,0.2)' },
+                  '&:disabled': { color: 'rgba(255,255,255,0.3)', bgcolor: 'transparent' },
+                }}
+              >
+                <ChevronRight />
+              </IconButton>
+            </Stack>
+          )}
+        </Box>
       </Box>
 
       {/* Main preview area */}
@@ -444,7 +467,7 @@ function MediaViewer(props: MediaViewerProps) {
         <Box
           sx={{
             width: isPdf || isAudio ? '100%' : undefined,
-            height: isPdf ? '100%' : undefined,
+            height: isPdf || isOther ? '100%' : undefined,
             maxWidth: isPdf || isAudio ? undefined : '100%',
             maxHeight: isPdf || isAudio ? undefined : '100%',
             display: 'flex',
@@ -503,6 +526,32 @@ function MediaViewer(props: MediaViewerProps) {
                 filename={currentFile.filename || currentFile.original_name || currentFile.name}
               />
             </Box>
+          )}
+
+          {previewUrl && isOther && (
+            <Stack alignItems="center" spacing={2} sx={{ maxWidth: '100%', height: '100%', minHeight: 0, justifyContent: 'center' }}>
+              {picture ? (
+                <Box
+                  component="img"
+                  src={picture}
+                  alt={`Preview of ${filename}`}
+                  onError={() => setBrokenPicture(picture)}
+                  sx={{ maxWidth: '100%', minHeight: 0, flex: '0 1 auto', objectFit: 'contain', display: 'block', bgcolor: 'common.white' }}
+                />
+              ) : (
+                <InsertDriveFileOutlined sx={{ fontSize: '4rem', color: 'rgba(255,255,255,0.4)' }} />
+              )}
+              <Stack alignItems="center" spacing={1} sx={{ flexShrink: 0 }}>
+                <Typography variant="body2" sx={{ color: 'rgba(255,255,255,0.7)', textAlign: 'center' }}>
+                  {picture ? 'This is a preview. Download the file to see all of it.' : 'This file can’t be shown here.'}
+                </Typography>
+                {downloadable && (
+                  <Button variant="contained" size="small" startIcon={<Download />} {...downloadProps}>
+                    Download
+                  </Button>
+                )}
+              </Stack>
+            </Stack>
           )}
 
           {!previewUrl && !isPdf && !isAudio && (

@@ -121,6 +121,7 @@ export interface VaultLinkEntry {
   download_url: string | null  // null when Vault has is_downloadable = false
   expires_at: string | null
   is_expired: boolean
+  needs_key?: boolean   // a private vault: the address alone doesn't open it
 }
 
 export interface ResourceVaultLinks {

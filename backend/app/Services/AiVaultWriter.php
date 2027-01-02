@@ -6,6 +6,7 @@ use App\Enums\FileRelation;
 use App\Enums\FileRole;
 use App\Enums\ResourceState;
 use App\Enums\ResourceType;
+use App\Jobs\IndexResourceToElasticsearch;
 use App\Models\Vault;
 use App\Services\Interfaces\ResourceServiceInterface;
 use Illuminate\Http\UploadedFile;
@@ -85,6 +86,9 @@ class AiVaultWriter
             );
 
             $workspace->resources()->syncWithoutDetaching([$resource->id]);
+
+            // The create-time index ran before the workspace edge and the files.
+            IndexResourceToElasticsearch::dispatchSync($resource->id);
 
             // Vault-purpose link (workspace-free key) — the same address form
             // reads mint via reachableProjectionVaults(), so the resource is

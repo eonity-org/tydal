@@ -84,15 +84,17 @@ class ArchivedResourcesTest extends TestCase
         $this->assertSame([$archived->id], $this->listedIds($admin));
     }
 
-    public function test_editor_sees_only_their_own_archived_resources(): void
+    public function test_editor_sees_every_archived_resource_of_the_organization(): void
     {
         $editor = $this->member('editor');
         $colleague = $this->member('editor');
 
-        $own = $this->resource($editor, ResourceState::ARCHIVED);
-        $this->resource($colleague, ResourceState::ARCHIVED);
+        $ids = [
+            $this->resource($editor, ResourceState::ARCHIVED)->id,
+            $this->resource($colleague, ResourceState::ARCHIVED)->id,
+        ];
 
-        $this->assertSame([$own->id], $this->listedIds($editor));
+        $this->assertEqualsCanonicalizing($ids, $this->listedIds($editor));
     }
 
     public function test_admin_sees_every_archived_resource_of_the_organization(): void

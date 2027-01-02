@@ -351,7 +351,7 @@ parameters:
 		-
 			message: '#^Call to an undefined method Elastic\\Elasticsearch\\ClientInterface\:\:deleteByQuery\(\)\.$#'
 			identifier: method.notFound
-			count: 3
+			count: 4
 			path: app/Services/ElasticsearchService.php
 
 		-
